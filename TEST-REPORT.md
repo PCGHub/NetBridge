@@ -35,3 +35,10 @@ The two new migrations were rehearsed on disposable PostgreSQL 17. Local catalog
 The PR rollout comment verifies both follow-ups applied unchanged in NetBridge Dev at versions `20261205163203` and `20261205163205`. The staging test byte-compares each mapped SQL source, checks that its original filename is absent from staging, and verifies the file count. Supabase CLI 2.75.0 matched all eight versions against a disposable PostgreSQL 17 history fixture over TLS. Its dry run reported the database up to date. With one temporary new migration added, the dry run listed only that file. The history remained unchanged and no NetBridge schema was created by either dry run. The linked hosted dry run is pending cloud access.
 
 The protected preview smoke script passed against a loopback HTTPS fixture with a test certificate and test bypass binding. Hosted Vercel, SMTP and Supabase Auth were not exercised.
+
+## Advanced communication tests
+
+- PostgreSQL verified participant isolation, idempotent invitations, simulated incoming sponsorship, recipient heartbeat and acceptance, cancellation and expiration, release of queued reservations, duplicate-safe usage accounting and AAL2 emergency shutdown.
+- Type checking and production build passed. The workspace suite passed 18 tests, plus 70 offline lab and six commercial model tests. npm audit reported zero known vulnerabilities.
+- Desktop and mobile Chromium fixtures passed for calling and operations. A loopback-only LiveKit server exchanged actual audio between two Chrome sessions, rejected unaccepted admission, exposed positive transport bytes, and verified cancellation and usage persistence through the fixture.
+- The managed cloud Chromium policy disallows direct peer ICE. The local fixture skipped only the direct loopback media assertion. The browser CI wrapper exercises the direct loopback and LiveKit room with synthetic microphones by default. There were no hosted carrier purchases or two-device measurements.

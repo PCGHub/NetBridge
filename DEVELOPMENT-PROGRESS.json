@@ -2,20 +2,20 @@
   "branch": "feat/netbridge-foundation",
   "baseline": "315589fa10b983a6d1693330b209da6a8a05a300",
   "pullRequest": "https://github.com/PCGHub/NetBridge/pull/1",
-  "checkpoint": "Reported hosted history reconciled in staging for all eight migrations",
+  "checkpoint": "Integrated local communication lab, persistent call activation and operational accounting",
   "phases": {
     "1": "in progress",
     "2": "fixture-verified account flows and administrator TOTP; hosted acceptance pending",
-    "3": "locally verified reservation API, SQL enforcement and worker; hosted acceptance pending",
+    "3": "locally verified incoming-call simulation reservations, expiry and release",
     "4": "locally verified browser probe and offline recovery",
     "5": "mock-tested",
-    "6": "mock-tested decision planner",
-    "7": "mock-tested audio policy",
-    "8": "locally verified PostgreSQL controls and fixture MFA; production security acceptance pending",
+    "6": "locally verified persistent call activation and authenticated reachability; carrier bootstrap pending",
+    "7": "local two-browser LiveKit verified; managed direct loopback ICE blocked",
+    "8": "locally verified AAL2 operations and emergency shutdown",
     "9": "physical verification pending",
-    "10": "locally verified illustrative model",
+    "10": "locally verified endpoint usage and simulated debit dashboard; billing pending",
     "11": "hosted verification pending",
-    "12": "mock-tested admission policy"
+    "12": "integrated local mock client; external VoiceBridge integration pending"
   },
   "completed": [
     "Received and inspected all nine prototype archives",
@@ -38,23 +38,29 @@
     "Verified account consent and device labels with local fixtures",
     "Read and recorded verified PR rollout comment for all eight migrations",
     "Mapped both follow-up migrations to hosted timestamps without duplicate staging",
-    "Added protected preview smoke check with local HTTPS fixture validation"
+    "Added protected preview smoke check with local HTTPS fixture validation",
+    "Verified persistent call lifecycle and incoming-call simulated funding in PostgreSQL",
+    "Verified local two-browser LiveKit audio, transport bytes, cancellation and usage recording",
+    "Verified admin operations and shutdown in PostgreSQL and browser fixture"
   ],
   "outstanding": [
     "Cloud operator access, linked read-only CLI plan, hosted SMTP, Auth, TOTP and approved SMS acceptance",
     "Hosted reservation tests and supervised worker reconciliation",
     "Operator sandbox, WebRTC laboratory and physical tests",
-    "Commercial dashboards and independently approved preview"
+    "Commercial dashboards and independently approved preview",
+    "Validate direct loopback media and bounded recovery with an ICE-capable browser",
+    "Operator review of two pending communication migrations and hosted cross-device validation"
   ],
   "blockers": [
     "NetBridge Dev exists; cloud proxy CONNECT HTTP 403 and no Supabase credentials bound",
     "Vercel team and independent preview project access unverified",
     "VTpass and Airtel official documentation blocked by HTTP CONNECT 403",
-    "No approved sandbox credentials or verified operator and physical trials"
+    "No approved sandbox credentials or verified operator and physical trials",
+    "Managed cloud Chromium disallows direct peer ICE; separate local LiveKit test passed"
   ],
-  "latestVerifiedApplicationCommit": "998f1fcff44f741d4f8c5b269efeda1763d44062",
-  "latestPushedApplicationCommit": "998f1fcff44f741d4f8c5b269efeda1763d44062",
-  "nextAction": "Apply cloud network settings, obtain project operator access, confirm the isolated staged linked dry run is empty, then configure approved SMTP and run protected hosted Auth acceptance.",
+  "latestVerifiedApplicationCommit": "9a29198d53a7992838216f8482c016667f432603",
+  "latestPushedApplicationCommit": "9a29198d53a7992838216f8482c016667f432603",
+  "nextAction": "Rerun direct loopback and recovery in an ICE-capable browser, then use authorized hosted operator to stage and review only the two pending communication migrations.",
   "latestPushedRolloutCommit": "26ab6aa",
   "hostedDevelopment": {
     "projectRef": "gtszgdefljhplzeikewa",
