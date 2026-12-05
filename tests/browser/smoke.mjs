@@ -24,6 +24,17 @@ try {
     await page.getByRole('heading',{name:'Account dashboard'}).waitFor();
     await page.reload();
     await page.getByText('test@example.test').waitFor();
+    await page.getByText('SMS verification is unavailable in this environment.').waitFor();
+    await page.getByRole('button',{name:'Allow simulation for 30 days'}).click();
+    await page.getByRole('button',{name:'Revoke consent'}).waitFor();
+    await page.getByRole('button',{name:'Revoke consent'}).click();
+    await page.getByText('No active consent for simulated sponsorship.').waitFor();
+    await page.getByLabel('Device label',{exact:true}).fill('Test tablet');
+    await page.getByRole('button',{name:'Add device label'}).click();
+    const remove=page.getByRole('button',{name:'Remove Test tablet'});
+    await remove.waitFor();
+    await remove.click();
+    await remove.waitFor({state:'hidden'});
     await page.getByText('sim-mtn-100 · delivered · 10000 kobo').waitFor();
     const eligibility=await page.request.get(base+'/api/v1/sponsorship/eligibility');
     assert.equal(eligibility.status(),200);

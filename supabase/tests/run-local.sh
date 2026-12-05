@@ -22,7 +22,7 @@ sql <<'SQL'
 create role anon;
 create role authenticated;
 create schema auth;
-create table auth.users (id uuid primary key, email_confirmed_at timestamptz default now());
+create table auth.users (id uuid primary key, email_confirmed_at timestamptz default now(), phone text, phone_confirmed_at timestamptz);
 create function auth.uid() returns uuid language sql stable
 as $$ select nullif(current_setting('request.jwt.claim.sub', true), '')::uuid $$;
 create function public.rls_auto_enable() returns event_trigger
@@ -96,3 +96,4 @@ test "$(sql -Atc "select state from netbridge.simulation_orders where request_ke
 echo 'Least-privilege worker command processed a durable queued order'
 
 sql < supabase/tests/reservation-api.sql
+sql < supabase/tests/recipient-controls.sql

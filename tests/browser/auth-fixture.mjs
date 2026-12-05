@@ -20,6 +20,10 @@ function sessionFor(account, access_token) {
 }
 const session=sessionFor(user,token);
 let confirmed = false;
+const numberId='00000000-0000-4000-a000-000000000010';
+const deviceId='00000000-0000-4000-a000-000000000011';
+let consent=null;
+let devices=[];
 http.createServer(async (request, response) => {
   const chunks=[];
   for await (const chunk of request) chunks.push(chunk);
@@ -44,6 +48,17 @@ http.createServer(async (request, response) => {
     simulation:true, recipientVerified:true, eligible:true,
     allocations:[{id:'fixture-order',product_id:'sim-mtn-100',state:'delivered',amount_kobo:10000}],
   };
+  else if(path==='/rest/v1/rpc/netbridge_recipient_controls' && bearer==='Bearer '+token) {
+    data={verifiedNumbers:[{id:numberId,lastFour:'4567'}],consent,devices};
+  }
+  else if(path==='/rest/v1/rpc/netbridge_update_recipient_controls' && bearer==='Bearer '+token) {
+    data='OK';
+    if (body.operation==='grant_consent' && body.item_id===numberId) consent={numberId,expiresAt:'2099-01-01T00:00:00Z'};
+    else if (body.operation==='revoke_consent') consent=null;
+    else if (body.operation==='add_device') devices=[{id:deviceId,alias:body.label}];
+    else if (body.operation==='revoke_device' && body.item_id===deviceId) devices=[];
+    else data='DENIED';
+  }
   else if(path==='/rest/v1/rpc/netbridge_request_simulation' && request.headers.authorization==='Bearer '+token) {
     data=body.idempotency_key && body.product_id
       ? {code:'ACCEPTED',id:'fixture-order',productId:body.product_id,state:'reserved',amountKobo:10000}

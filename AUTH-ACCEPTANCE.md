@@ -13,3 +13,5 @@ Run against an approved NetBridge-only Supabase project and a protected preview.
 | Rate limit and shutdown | Make nine valid-origin attempts within one UTC minute as one actor. Disable the database API switch. Rerun the API and try the authenticated RPC directly with the operator's approved test client. | The ninth attempt returns 429 with Retry-After. The database switch stops both HTTP and direct RPC reservations. No live provider is contacted. |
 
 Record date, test commit and deployment ID, browsers, pass/fail, response codes and redacted evidence. Remove fixture accounts and TOTP factors at the end. No hosted acceptance results are recorded yet.
+
+Use the [NetBridge Dev phone, consent and device checks](SUPABASE-DEV-ROLLOUT.md#phone-consent-devices-and-worker-acceptance) for the follow-up account controls. Keep SMS disabled until provider and charge approval are in place.
