@@ -8,22 +8,26 @@ The Codex Cloud proxy denied CONNECT to the project endpoint, Supabase Managemen
 
 For hosted work, grant access to NetBridge Dev to an operator who can run SQL, view Security and Performance Advisors, and edit Auth settings. If using a shell, use the official Supabase CLI from an approved terminal. Authenticate interactively with `supabase login`, or use a scoped identity through a secured credential binding where available. Keep database authentication in the CLI prompt or secure connection configuration. Never paste access tokens, database passwords, service-role keys or SMTP credentials into chat. A publishable key permits application Auth access and cannot authorize migrations or advisors.
 
-## Migration and catalog checks
+## Existing hosted migration history
 
-1. In the dedicated project's SQL editor run [preflight.sql](supabase/checks/preflight.sql). Check PostgreSQL support, `pgcrypto`, `auth.users`, `auth.uid()`, and create privileges. Migration 0005 needs permission to create the no-login worker role. If the schema or worker role already exists, compare the migration history with the actual objects before applying anything.
-2. From the repository root on the approved branch, run `supabase init` only if the local CLI requires an initialization file. Then run these commands:
+The project owner reports that the six original migrations were applied unchanged, in order, through the Supabase integration on PostgreSQL 17.12 in eu-west-1. The hosted version numbers are recorded in [the migration map](supabase/hosted/netbridge-dev-migration-map.tsv). The baseline verify script passed with 21 RLS-enabled tables and 32 indexes. The two simulation switches are off, the wallet has zero kobo, and there are zero enabled live providers.
+
+**Never replay migrations 0001–0006 on this project or run a CLI push from the repository workdir.** To reconcile the filename and history mismatch without changing hosted history:
+
+1. Confirm the selected project and run [the read-only history check](supabase/checks/netbridge-dev-history.sql). Require all six exact name/version matches, inspect recorded statements against the repository where available, and review any other history rows before proceeding.
+2. Run the staging script from the repository. It copies the original six SQL files using the exact hosted timestamps, adds new timestamped migrations and leaves repository files and hosted history intact.
 
    ```sh
+   stage="$(bash scripts/stage-netbridge-dev-migrations.sh)"
+   cd "$stage"
+   supabase init
    supabase link --project-ref gtszgdefljhplzeikewa
    supabase migration list --linked
    supabase db push --linked --dry-run
-   supabase db push --linked
-   supabase migration list --linked
    ```
 
-   The plan for a fresh project must list only `0001` through `0006` in order. If history and actual objects disagree, reconcile their provenance before continuing. Preserve the existing migration files and avoid manually marking unapplied migrations as applied.
-3. Run [verify.sql](supabase/checks/verify.sql) immediately after applying the migrations. It requires 21 private tables with RLS, no direct client access to those tables or internal functions, valid simulation indexes, restricted authenticated RPCs, and a worker role limited to processing. Both wallet switches must be off during this check.
-4. Open the project's Security Advisor and Performance Advisor. Refresh both and record every NetBridge finding, severity, and disposition. For the two authenticated security-definer RPCs, verify their fixed search paths, caller identity checks, restricted grants, and intended exposure before deciding whether an advisor finding requires a code change. Review index feedback against observed queries before adding indexes. The local catalog checks do not constitute advisor results.
+3. Confirm the dry run lists only the approved follow-up migrations. If it lists any baseline migration or an unexpected version, stop and compare history with the recorded SQL. Once the plan is confirmed, use `supabase db push --linked` from the same staged workdir. No repair or replay is needed for the reported mapping.
+4. Refresh the Security and Performance Advisors and run [the advisor follow-up check](supabase/checks/advisor-hardening.sql). The new migration restricts direct execution of the managed RLS helper, preserves its event trigger, adds foreign-key indexes, and keeps the required queue, lookup and settlement indexes. The private RLS tables intentionally have no direct client policies. Review the authenticated security-definer RPC findings as deliberate app entry points with restricted grants and fixed search paths.
 
 ## Auth, SMTP and application
 
@@ -31,4 +35,4 @@ Configure the approved SMTP provider in the NetBridge Dev Auth dashboard, with a
 
 In the **Preview** scope set `NEXT_PUBLIC_SUPABASE_URL`, the project's `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`, and `NETBRIDGE_APP_ORIGIN`. Keep `NETBRIDGE_SIMULATION_ONLY=true` and `NETBRIDGE_ENABLE_SPONSORSHIP_WRITES=false` during Auth acceptance. Run [AUTH-ACCEPTANCE.md](AUTH-ACCEPTANCE.md) for registration, confirmation, login, recovery, session persistence and step-up. Continue with capped simulated reservations only after those tests pass. Use dedicated eligible test users and record only redacted evidence. Switch off both database wallet flags at the end of testing.
 
-For Vercel, obtain project and preview deployment access on the intended team, and ensure its GitHub App can access `PCGHub/NetBridge`. Follow the protected Preview setup in [DEPLOYMENT.md](DEPLOYMENT.md). Hosted migration history, advisors, real email and authentication, hosted reservations and a preview URL remain to be verified.
+For Vercel, obtain project and preview deployment access on the intended team, and ensure its GitHub App can access `PCGHub/NetBridge`. Follow the protected Preview setup in [DEPLOYMENT.md](DEPLOYMENT.md). The reported baseline rollout is complete. The staged CLI history plan, advisor follow-up, real email and authentication, hosted reservations and a preview URL still require access.

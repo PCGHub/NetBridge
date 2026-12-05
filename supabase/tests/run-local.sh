@@ -25,10 +25,23 @@ create schema auth;
 create table auth.users (id uuid primary key, email_confirmed_at timestamptz default now());
 create function auth.uid() returns uuid language sql stable
 as $$ select nullif(current_setting('request.jwt.claim.sub', true), '')::uuid $$;
+create function public.rls_auto_enable() returns event_trigger
+language plpgsql security definer set search_path = pg_catalog as $$
+begin
+  if to_regclass('public.rls_trigger_probe') is not null then
+    alter table public.rls_trigger_probe enable row level security;
+  end if;
+end
+$$;
+create event trigger rls_fixture on ddl_command_end when tag in ('CREATE TABLE')
+execute function public.rls_auto_enable();
 SQL
 sql < supabase/checks/preflight.sql
 for migration in supabase/migrations/*.sql; do sql < "$migration"; done
 sql < supabase/checks/verify.sql
+sql < supabase/checks/advisor-hardening.sql
+sql -c 'create table public.rls_trigger_probe (id integer);'
+test "$(sql -Atc "select relrowsecurity from pg_class where oid = 'public.rls_trigger_probe'::regclass")" = t
 sql < supabase/tests/simulation.sql
 
 # Hold the wallet lock in one database session while a different actor races it.
