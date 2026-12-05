@@ -24,6 +24,7 @@ trap 'kill "$fixture" ${app:+"$app"} 2>/dev/null || true' EXIT
   export NEXT_PUBLIC_SUPABASE_URL=http://127.0.0.1:3900
   export NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY=sb_publishable_testing_only
   export NETBRIDGE_APP_ORIGIN=http://127.0.0.1:3401
+  export NETBRIDGE_SIMULATION_ONLY=true NETBRIDGE_ENABLE_SPONSORSHIP_WRITES=true
   exec node ../../node_modules/next/dist/bin/next start --hostname 127.0.0.1 --port 3401
 ) &
 app=$!

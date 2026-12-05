@@ -12,7 +12,7 @@ sql <<'SQL'
 create role anon;
 create role authenticated;
 create schema auth;
-create table auth.users (id uuid primary key);
+create table auth.users (id uuid primary key, email_confirmed_at timestamptz default now());
 create function auth.uid() returns uuid language sql stable
 as $$ select nullif(current_setting('request.jwt.claim.sub', true), '')::uuid $$;
 SQL
@@ -69,3 +69,5 @@ docker exec -i -e PGHOST=/var/run/postgresql -e PGDATABASE=postgres -e PGUSER=ne
   -e NETBRIDGE_SIMULATION_WORKER_ENABLED=true "$db" bash -s -- --once < scripts/run-simulation-worker.sh
 test "$(sql -Atc "select state from netbridge.simulation_orders where request_key = 'worker-cli-key-001'")" = delivered
 echo 'Least-privilege worker command processed a durable queued order'
+
+sql < supabase/tests/reservation-api.sql

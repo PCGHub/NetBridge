@@ -20,6 +20,11 @@ http.createServer(async (request, response) => {
     simulation:true, recipientVerified:true, eligible:true,
     allocations:[{id:'fixture-order',product_id:'sim-mtn-100',state:'delivered',amount_kobo:10000}],
   };
+  else if(path==='/rest/v1/rpc/netbridge_request_simulation' && request.headers.authorization==='Bearer '+token) {
+    data=body.idempotency_key && body.product_id
+      ? {code:'ACCEPTED',id:'fixture-order',productId:body.product_id,state:'reserved',amountKobo:10000}
+      : {code:'INVALID_REQUEST'};
+  }
   else if(path==='/token' && confirmed && body.email===user.email && body.password==='fixture-password') data=session;
   else if(path==='/signup' || path==='/recover' || path==='/logout') data={};
   else if(path==='/verify' && body.token_hash==='fixture-hash' && ['email','recovery'].includes(body.type)) {

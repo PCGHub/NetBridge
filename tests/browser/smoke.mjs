@@ -28,7 +28,13 @@ try {
     const eligibility=await page.request.get(base+'/api/v1/sponsorship/eligibility');
     assert.equal(eligibility.status(),200);
     assert.deepEqual(await eligibility.json(),{eligible:true,verified:true,simulation:true,requestsEnabled:false});
-    assert.equal((await page.request.post(base+'/api/v1/sponsorship/request')).status(),503);
+    const path=base+'/api/v1/sponsorship/request';
+    const headers={origin:base,'idempotency-key':'fixture-request-001'};
+    assert.equal((await page.request.post(path,{data:{productId:'sim-mtn-100'}})).status(),403);
+    assert.equal((await page.request.post(path,{headers,data:{productId:'sim-mtn-100',actor:'forged'}})).status(),400);
+    const reservation=await page.request.post(path,{headers,data:{productId:'sim-mtn-100'}});
+    assert.equal(reservation.status(),202);
+    assert.deepEqual(await reservation.json(),{simulation:true,id:'fixture-order',productId:'sim-mtn-100',state:'reserved',amountKobo:10000});
     assert.ok((await context.cookies()).some(cookie=>cookie.name.startsWith('sb-') && cookie.httpOnly));
     await page.goto(base+'/admin');
     assert.equal(new URL(page.url()).pathname,'/dashboard');
