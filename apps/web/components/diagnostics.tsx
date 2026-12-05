@@ -21,7 +21,7 @@ export function DiagnosticsPanel() {
       let ok = false;
       try {
         const response = await fetch('/api/v1/connectivity/probe?nonce=' + nonce, {
-          cache: 'no-store', credentials: 'omit', redirect: 'error',
+          cache: 'no-store', credentials: 'same-origin', redirect: 'error',
           signal: AbortSignal.any([current.signal, AbortSignal.timeout(4000)]),
         });
         if (response.ok && response.headers.get('content-type')?.includes('application/json')) {
