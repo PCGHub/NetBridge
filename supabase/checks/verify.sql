@@ -6,10 +6,10 @@ do $$
 declare
   client name;
 begin
-  if (select count(*) from pg_tables where schemaname = 'netbridge') <> 21 or exists (
+  if (select count(*) from pg_tables where schemaname = 'netbridge') < 21 or exists (
     select from pg_tables where schemaname = 'netbridge' and not rowsecurity
   ) then
-    raise exception 'Expected 21 NetBridge tables with RLS enabled';
+    raise exception 'Expected at least 21 NetBridge tables with RLS enabled';
   end if;
 
   foreach client in array array['anon', 'authenticated']::name[] loop

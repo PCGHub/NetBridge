@@ -3,7 +3,7 @@ returns void language plpgsql as $$
 begin
   if ok is distinct from true then raise exception '%', message; end if;
 end $$;
-truncate netbridge.simulation_ledger, netbridge.simulation_orders;
+truncate netbridge.simulation_ledger, netbridge.simulation_orders, netbridge.call_activations;
 update netbridge.simulation_wallet set budget_kobo = 30000;
 select pg_temp.ensure(not has_function_privilege('anon', 'public.netbridge_request_simulation(text,text)', 'EXECUTE'), 'anonymous execute');
 select pg_temp.ensure(not has_table_privilege('authenticated', 'netbridge.simulation_request_rate', 'UPDATE'), 'client may reset rate counter');

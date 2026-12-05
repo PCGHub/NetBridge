@@ -1,0 +1,81 @@
+truncate netbridge.simulation_ledger, netbridge.simulation_orders, netbridge.call_activations;
+update netbridge.simulation_wallet set enabled = true, api_enabled = true, budget_kobo = 100000,
+  daily_cap_kobo = 100000, monthly_cap_kobo = 100000, cooldown_seconds = 0;
+update auth.users set email_confirmed_at = now(),
+  raw_app_meta_data = case when id::text like '%000003' then '{"role":"admin"}'::jsonb else '{}'::jsonb end;
+update netbridge.simulation_recipients set revoked_at = null, consent_until = now() + interval '1 day';
+update netbridge.eligibility set daily_limit_kobo = 50000, monthly_limit_kobo = 50000;
+
+set role authenticated;
+set request.jwt.claim.sub = '00000000-0000-0000-0000-000000000001';
+do $$
+declare
+  recipient uuid := '00000000-0000-0000-0000-000000000002';
+  stranger uuid := '00000000-0000-0000-0000-000000000003';
+  request uuid := '00000000-0000-0000-0000-000000000011';
+  invitation uuid;
+begin
+  if public.netbridge_call_action('invite', recipient, request) <> 'OK'
+    or public.netbridge_call_action('invite', recipient, request) <> 'OK' then raise exception 'invite idempotency'; end if;
+  if public.netbridge_call_action('invite', stranger, request) <> 'IDEMPOTENCY_CONFLICT' then raise exception 'idempotency conflict'; end if;
+  if jsonb_array_length(public.netbridge_call_state()->'calls') <> 1 then raise exception 'duplicated invite'; end if;
+  select (call->>'id')::uuid into invitation from jsonb_array_elements(public.netbridge_call_state()->'calls') call;
+  if public.netbridge_call_state()->'calls'->0->>'allocation_state' is distinct from 'reserved'
+    then raise exception 'incoming sponsorship missing'; end if;
+  if public.netbridge_call_action('accept', invitation) <> 'DENIED' then raise exception 'caller accepted'; end if;
+  perform set_config('request.jwt.claim.sub', stranger::text, false);
+  if jsonb_array_length(public.netbridge_call_state()->'calls') <> 0
+    or public.netbridge_call_action('cancel', invitation) <> 'DENIED' then raise exception 'cross-account access'; end if;
+  perform set_config('request.jwt.claim.sub', recipient::text, false);
+  if public.netbridge_call_action('accept', invitation) <> 'DENIED' then raise exception 'unreachable accepted'; end if;
+  perform public.netbridge_call_action('presence');
+  if public.netbridge_call_action('accept', invitation) <> 'OK' then raise exception 'recipient acceptance'; end if;
+  if public.netbridge_call_state()->'calls'->0->>'state' is distinct from 'accepted'
+    or public.netbridge_call_state()->'calls'->0->>'allocation_state' is distinct from 'failed'
+    then raise exception 'unused reservation not released'; end if;
+  if public.netbridge_call_action('cancel', invitation) <> 'OK' then raise exception 'cancel accepted call'; end if;
+  if public.netbridge_call_state()->'calls'->0->>'state' is distinct from 'cancelled' then raise exception 'persistent cancellation'; end if;
+end
+$$;
+
+reset role;
+delete from netbridge.call_presence;
+set role authenticated;
+set request.jwt.claim.sub = '00000000-0000-0000-0000-000000000001';
+select public.netbridge_call_action('invite','00000000-0000-0000-0000-000000000002','00000000-0000-0000-0000-000000000012');
+select public.netbridge_record_audio_lab('00000000-0000-0000-0000-000000000021', 1234, 500);
+select public.netbridge_record_audio_lab('00000000-0000-0000-0000-000000000021', 1234, 500);
+reset role;
+update netbridge.call_activations set expires_at = clock_timestamp() - interval '1 second' where cancelled_at is null;
+set role netbridge_simulation_worker;
+select netbridge.expire_call_activations();
+reset role;
+
+do $$
+begin
+  if (select count(*) from netbridge.call_activations a join netbridge.simulation_orders o on o.id = a.order_id
+      where a.expired_at is not null and o.state = 'failed') <> 1 then raise exception 'expiry did not release reservation'; end if;
+end
+$$;
+
+set role authenticated;
+set request.jwt.claim.sub = '00000000-0000-0000-0000-000000000003';
+set request.jwt.claims = '{"aal":"aal1"}';
+do $$
+begin
+  if public.netbridge_communication_operations(true) is not null then raise exception 'AAL1 shutdown'; end if;
+end
+$$;
+set request.jwt.claims = '{"aal":"aal2"}';
+do $$
+declare result jsonb;
+begin
+  result := public.netbridge_communication_operations(true);
+  if result is null or (result->>'walletEnabled')::boolean or (result->>'reservationEnabled')::boolean
+    or (result->>'labSessions')::int <> 1 or (result->>'labTransportBytes')::int <> 500 then
+    raise exception 'admin operations totals or shutdown';
+  end if;
+end
+$$;
+reset role;
+select 'PASSED' as communication_checks;

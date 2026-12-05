@@ -23,9 +23,11 @@ sql <<'SQL'
 create role anon;
 create role authenticated;
 create schema auth;
-create table auth.users (id uuid primary key, email_confirmed_at timestamptz default now(), phone text, phone_confirmed_at timestamptz);
+create table auth.users (id uuid primary key, email_confirmed_at timestamptz default now(), phone text, phone_confirmed_at timestamptz, raw_app_meta_data jsonb);
 create function auth.uid() returns uuid language sql stable
 as $$ select nullif(current_setting('request.jwt.claim.sub', true), '')::uuid $$;
+create function auth.jwt() returns jsonb language sql stable
+as $$ select coalesce(nullif(current_setting('request.jwt.claims', true), '')::jsonb, '{}'::jsonb) $$;
 create function public.rls_auto_enable() returns event_trigger
 language plpgsql security definer set search_path = pg_catalog as $$
 begin
@@ -61,7 +63,7 @@ test "$(sql -Atc "select count(*) from netbridge.simulation_ledger where event =
 echo 'PostgreSQL simulation, RLS, shutdown, idempotency, retry and concurrent budget checks passed'
 
 # An older repeatable-read snapshot cannot bypass the wallet lock.
-sql -c 'truncate netbridge.simulation_ledger, netbridge.simulation_orders;'
+sql -c 'truncate netbridge.simulation_ledger, netbridge.simulation_orders, netbridge.call_activations;'
 worker_log=$(mktemp)
 trap 'rm -f "$output" "$worker_log"; docker stop "$db" >/dev/null' EXIT
 sql >"$worker_log" 2>&1 <<'SQL' &
@@ -89,7 +91,7 @@ grep -q 40001 "$worker_log"
 test "$(sql -Atc "select count(*) from netbridge.simulation_ledger where event = 'reserve'")" = 1
 echo 'Stale repeatable-read snapshot rejected'
 
-sql -c "create role netbridge_worker_fixture login in role netbridge_simulation_worker; truncate netbridge.simulation_ledger, netbridge.simulation_orders;"
+sql -c "create role netbridge_worker_fixture login in role netbridge_simulation_worker; truncate netbridge.simulation_ledger, netbridge.simulation_orders, netbridge.call_activations;"
 sql -c "select netbridge.reserve_simulation('00000000-0000-0000-0000-000000000001','worker-cli-key-001','sim-mtn-100','success');"
 docker exec -i -e PGHOST=/var/run/postgresql -e PGDATABASE=postgres -e PGUSER=netbridge_worker_fixture \
   -e NETBRIDGE_SIMULATION_WORKER_ENABLED=true "$db" bash -s -- --once < scripts/run-simulation-worker.sh
@@ -98,3 +100,5 @@ echo 'Least-privilege worker command processed a durable queued order'
 
 sql < supabase/tests/reservation-api.sql
 sql < supabase/tests/recipient-controls.sql
+
+sql < supabase/tests/communication.sql
