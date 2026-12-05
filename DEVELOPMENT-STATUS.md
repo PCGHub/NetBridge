@@ -5,7 +5,7 @@ NetBridge is an independent simulation application with a Next.js frontend, shar
 | Phase | Status | Evidence and remaining work |
 | --- | --- | --- |
 | 1. Feasibility | In progress | Existing research and official links retained. Direct VTpass and Airtel documentation checks failed at the cloud proxy. Verify pricing, portability, operator terms and regulatory requirements. |
-| 2. Foundation | Mock-tested authentication | Registration, login, email confirmation, recovery, reload and protected routes wired through Supabase SSR. Browser fixture checks do not establish real email delivery. Phone ownership, consent and device-management interfaces, remain open. Admin TOTP enrollment and step-up are fixture-tested. |
+| 2. Foundation | Hosted database baseline reported complete; auth fixture-tested | Registration, login, email confirmation, recovery, reload and protected routes wired through Supabase SSR. Browser fixture checks do not establish real email delivery. Recipient consent and device labels pass local tests. Phone ownership sync reads confirmed Supabase data. Hosted SMS, SMTP and account acceptance remain open. Admin TOTP enrollment and step-up are fixture-tested. |
 | 3. Sponsorship | Locally verified | Integer-kobo PostgreSQL wallet, cooldown, idempotency, daily and monthly ceilings, persistent queue and ledger, delayed and uncertain outcomes, and a least-privilege simulated worker. Authenticated simulation reservations, per-user rate limits and audit are implemented with default-off database enablement. Hosted deployment remains pending. |
 | 4. Connectivity | Locally verified | Active nonce probe, shared aggregation, status changes and offline recovery tested. Bandwidth, RTP loss and jitter, durable offline requests and server-side rate limiting remain open. |
 | 5. Provider | Mock-tested | VTpass contract kit requires an injected transport. Credentialed sandbox, catalogue normalization, provider observability and documented webhook integration remain pending. |
@@ -18,3 +18,5 @@ NetBridge is an independent simulation application with a Next.js frontend, shar
 | 12. VoiceBridge | Mock-tested | Offline admission contract, consent and reconciliation gates exercised. Service authentication, identity mapping and real VoiceBridge integration remain pending. |
 
 See [tests](TEST-REPORT.md), [deployment](DEPLOYMENT.md), and [recovery](CODEX-RESUME.md).
+
+The project owner reported the six baseline migrations applied to NetBridge Dev and the hosted catalog check passed. Two follow-up migrations are prepared locally. The workspace remains blocked from independently checking hosted state. [Hosted rollout](SUPABASE-DEV-ROLLOUT.md)

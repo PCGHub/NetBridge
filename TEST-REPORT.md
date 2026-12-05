@@ -23,3 +23,9 @@ No real SMTP delivery, hosted Supabase acceptance, operator sandbox call, physic
 ## NetBridge Dev rollout rehearsal
 
 The six migration files ran unchanged on disposable PostgreSQL 17. The read-only catalog query found 21 RLS-enabled tables, 32 indexes and zero direct client policies. The anonymous, authenticated and worker grants and both default-off simulation flags matched the expected settings. Existing SQL concurrency and reservation checks passed. Cloud CONNECT HTTP 403 and missing credential bindings prevented a hosted migration or Advisor run. See [the rollout](SUPABASE-DEV-ROLLOUT.md) for the hosted checks.
+
+## Reported hosted baseline and local follow-ups
+
+The project owner reports all six baseline migrations applied unchanged through the Supabase integration in NetBridge Dev on PostgreSQL 17.12. Hosted verification returned 21 RLS-enabled tables, 32 indexes, zero direct client policies, restricted worker and RPC permissions, a zero-kobo disabled wallet, a disabled reservation API and no enabled live providers. The original validation above records an earlier access state.
+
+The two new migrations were rehearsed on disposable PostgreSQL 17. Local catalog inspection showed 45 indexes and no uncovered NetBridge foreign keys. A disposable event-trigger fixture still automatically enabled RLS after API execution grants were removed. The hosted timestamp copies were byte-compared with all six original SQL files. The locally verified account controls include phone sync from confirmed Auth data, number masking, consent grant and revocation, cross-account denial and the device-label cap. Desktop and mobile Chromium fixtures exercised the account forms. Hosted advisor refresh, SMTP, SMS, Auth and reservation acceptance remain pending.
