@@ -13,7 +13,8 @@
     "typecheck": "npm run build:packages && npm run typecheck -w @netbridge/web",
     "test": "npm run build:packages && node --test packages/*/tests/*.test.mjs",
     "build:packages": "npm run build -w @netbridge/core && npm run build -w @netbridge/provider-sim",
-    "start": "npm run start -w @netbridge/web --"
+    "start": "npm run start -w @netbridge/web --",
+    "test:labs": "node --test labs/*/*.test.mjs"
   },
   "devDependencies": {
     "typescript": "^5.7.3"

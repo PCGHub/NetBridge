@@ -10,3 +10,9 @@
 - Hosted database creation, live purchases, production deployment and VoiceBridge changes are out of scope. No hosted credentials or physical proof have been established.
 - This checkpoint changes this file and DEVELOPMENT-PROGRESS.json. Check the working tree before resuming.
 - Next action: implement and validate the shared reachability probe and transactional simulation storage against disposable PostgreSQL.
+
+## Simulation and connectivity checkpoint
+
+The PostgreSQL 17 migration and disposable integration tests passed via `bash supabase/tests/run-local.sh`. The wallet serializes cross-session reservation and settlement. The engine is owner-only, with no HTTP worker or authenticated API wiring yet. Connectivity probes are integrated in the web dashboard through a shared typed summarizer. The repository also includes offline labs from the Phase 5–10 and 12 kits. Their 70 JavaScript and six Python tests passed. The Phase 3 in-memory model was superseded by the SQL engine.
+
+Changed files include `supabase/migrations/0002_simulation_engine.sql`, `supabase/tests/`, `apps/web/app/api/v1/connectivity/probe/route.ts`, `apps/web/components/diagnostics.tsx`, `packages/core/{src,tests}/probe.*`, `labs/`, `package.json` and the CI workflow. Next verify local browser and API behavior, audit dependencies, and advance authentication without granting access to the owner-only wallet.

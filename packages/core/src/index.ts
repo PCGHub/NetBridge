@@ -24,3 +24,5 @@ export function canTransition(from: AllocationStatus,to:AllocationStatus):boolea
 export function validateIdempotencyKey(key:string):boolean{return /^[A-Za-z0-9_-]{16,128}$/.test(key);}
 export function validNigerianMsisdn(value:string):boolean{return /^\+234[789][01]\d{8}$/.test(value);}
 export function recommendedOpusBitrateKbps(quality:NetworkQuality):number {return ({excellent:28,good:16,poor:10,extreme:7,offline:0})[quality];}
+
+export { summarizeProbes, type ProbeSample } from "./probe.js";
