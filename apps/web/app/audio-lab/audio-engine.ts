@@ -1,0 +1,92 @@
+export type Sample = {
+  bytes: number | null;
+  rttMs: number | null;
+  jitterMs: number | null;
+  lossPercent: number | null;
+  payloadKbps: number | null;
+  sendCapacityKbps: number | null;
+};
+type Counters = { at: number; bytes: number; received: number; lost: number };
+
+function numeric(value: unknown): number | null {
+  return typeof value === 'number' && Number.isFinite(value) ? value : null;
+}
+
+export function opusDescription(description: RTCSessionDescriptionInit): RTCSessionDescriptionInit {
+  const lines = description.sdp?.split('\r\n') ?? [];
+  const opus = lines.find(line => /^a=rtpmap:\d+ opus\/48000/i.test(line))?.match(/\d+/)?.[0];
+  if (!opus) throw new Error('This browser did not offer Opus audio.');
+  const prefix = 'a=fmtp:' + opus + ' ';
+  const index = lines.findIndex(line => line.startsWith(prefix));
+  const existing = index < 0 ? [] : lines[index].slice(prefix.length).split(';').filter(
+    value => !/^(stereo|sprop-stereo|usedtx|useinbandfec)=/i.test(value.trim()),
+  );
+  const fmtp = prefix + [...existing, 'stereo=0', 'sprop-stereo=0', 'usedtx=1', 'useinbandfec=1'].join(';');
+  if (index < 0) lines.splice(lines.findIndex(line => line.startsWith('a=rtpmap:' + opus + ' ')) + 1, 0, fmtp);
+  else lines[index] = fmtp;
+  return { type: description.type, sdp: lines.join('\r\n') };
+}
+
+export async function sampleAudio(sender: RTCPeerConnection, receiver: RTCPeerConnection, previous?: Counters) {
+  const [sending, receiving] = await Promise.all([sender.getStats(), receiver.getStats()]);
+  return sampleReports(sending, receiving, previous);
+}
+
+export function sampleReports(sending?: RTCStatsReport, receiving?: RTCStatsReport, previous?: Counters) {
+  const reports = sending ? [...sending.values()] : [];
+  const outbound = reports.find(report => report.type === 'outbound-rtp' && report.kind === 'audio');
+  const transport = outbound ? sending?.get(outbound.transportId) : null;
+  const pair = transport ? sending?.get(transport.selectedCandidatePairId) : null;
+  const inbound = (receiving ? [...receiving.values()] : []).find(report => report.type === 'inbound-rtp' && report.kind === 'audio');
+  const sent = numeric(transport?.bytesSent);
+  const receivedTransport = numeric(transport?.bytesReceived);
+  const payload = numeric(outbound?.bytesSent);
+  const received = numeric(inbound?.packetsReceived);
+  const lost = numeric(inbound?.packetsLost);
+  const at = performance.now();
+  const counters = payload === null || received === null || lost === null ? undefined : { at, bytes: payload, received, lost };
+  const elapsed = counters && previous ? counters.at - previous.at : 0;
+  let payloadKbps: number | null = null;
+  let lossPercent: number | null = null;
+  if (counters && previous && elapsed > 0 && counters.bytes >= previous.bytes && counters.received >= previous.received) {
+    payloadKbps = 8 * (counters.bytes - previous.bytes) / elapsed;
+    const lostDelta = Math.max(0, counters.lost - previous.lost);
+    const packets = counters.received - previous.received + lostDelta;
+    if (packets > 0) lossPercent = 100 * lostDelta / packets;
+  }
+  const rtt = numeric(pair?.currentRoundTripTime);
+  const jitter = numeric(inbound?.jitter);
+  const capacity = numeric(pair?.availableOutgoingBitrate);
+  const sample: Sample = {
+    bytes: sent === null || receivedTransport === null ? null : sent + receivedTransport,
+    rttMs: rtt === null ? null : rtt * 1000,
+    jitterMs: jitter === null ? null : jitter * 1000,
+    lossPercent, payloadKbps,
+    sendCapacityKbps: capacity === null ? null : capacity / 1000,
+  };
+  return { sample, counters, transportId: transport?.id as string | undefined };
+}
+
+export function targetBitrate(sample: Sample) {
+  const { lossPercent: loss, rttMs: rtt, jitterMs: jitter, sendCapacityKbps: capacity } = sample;
+  if ((loss ?? 0) >= 15 || (rtt ?? 0) >= 800 || (jitter ?? 0) >= 100 || (capacity ?? Infinity) < 14) return 7;
+  if ((loss ?? 0) >= 7 || (rtt ?? 0) >= 400 || (jitter ?? 0) >= 60 || (capacity ?? Infinity) < 22) return 10;
+  if ((loss ?? 0) >= 3 || (rtt ?? 0) >= 200 || (jitter ?? 0) >= 30 || (capacity ?? Infinity) < 40) return 16;
+  if (loss === null || rtt === null || jitter === null) return 16;
+  return 28;
+}
+
+export function transportByteCounters(...reports: (RTCStatsReport | undefined)[]) {
+  const counters = new Map<string, number>();
+  for (const report of reports) {
+    for (const entry of report?.values() ?? []) {
+      if (entry.type !== 'transport' || typeof entry.id !== 'string') continue;
+      const sent = numeric(entry.bytesSent);
+      const received = numeric(entry.bytesReceived);
+      if (sent !== null && received !== null && sent >= 0 && received >= 0) {
+        counters.set(entry.id, Math.max(counters.get(entry.id) ?? 0, sent + received));
+      }
+    }
+  }
+  return counters;
+}

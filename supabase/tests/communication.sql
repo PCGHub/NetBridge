@@ -71,10 +71,12 @@ do $$
 declare result jsonb;
 begin
   result := public.netbridge_communication_operations(true);
-  if result is null or (result->>'walletEnabled')::boolean or (result->>'reservationEnabled')::boolean
+  if result is null or not (result->>'communicationsPaused')::boolean or (result->>'walletEnabled')::boolean or (result->>'reservationEnabled')::boolean
     or (result->>'labSessions')::int <> 1 or (result->>'labTransportBytes')::int <> 500 then
     raise exception 'admin operations totals or shutdown';
   end if;
+  if public.netbridge_call_action('invite','00000000-0000-0000-0000-000000000001','00000000-0000-0000-0000-000000000022') <> 'PAUSED'
+    then raise exception 'invitation bypassed emergency shutdown'; end if;
 end
 $$;
 reset role;

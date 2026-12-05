@@ -1,6 +1,6 @@
 import { chromium } from 'playwright-core';
 import assert from 'node:assert/strict';
-const browser = await chromium.launch({ executablePath:process.env.NETBRIDGE_CHROMIUM || '/usr/bin/chromium', headless:true, args:['--disable-dev-shm-usage'] });
+const browser = await chromium.launch({ executablePath:process.env.NETBRIDGE_CHROMIUM || '/usr/bin/chromium', headless:true, args:['--disable-dev-shm-usage','--use-fake-device-for-media-stream','--use-fake-ui-for-media-stream'] });
 const base = 'http://127.0.0.1:3401';
 try {
   for (const viewport of [{width:1365,height:900},{width:390,height:844}]) {
@@ -47,6 +47,33 @@ try {
     assert.equal(reservation.status(),202);
     assert.deepEqual(await reservation.json(),{simulation:true,id:'fixture-order',productId:'sim-mtn-100',state:'reserved',amountKobo:10000});
     assert.ok((await context.cookies()).some(cookie=>cookie.name.startsWith('sb-') && cookie.httpOnly));
+    await page.goto(base+'/calls');
+    await page.getByLabel('Recipient call address').fill('00000000-0000-4000-a000-000000000002');
+    await page.getByRole('button',{name:'Send simulated invitation'}).click();
+    await page.getByText('Outgoing · ringing', {exact:false}).waitFor();
+    await page.reload();
+    await page.getByRole('button',{name:'Cancel',exact:true}).click();
+    await page.getByText('Outgoing · cancelled',{exact:false}).waitFor();
+    await page.goto(base+'/audio-lab');
+    await page.getByRole('heading',{name:'Local WebRTC loopback'}).waitFor();
+    if (process.env.NETBRIDGE_TEST_MEDIA !== 'false') {
+      await page.getByRole('button',{name:'Start microphone lab'}).click();
+      await page.getByText('Connected locally',{exact:true}).waitFor({timeout:15000}).catch(async error => {
+        console.error(await page.locator('main').innerText());
+        throw error;
+      });
+      if (viewport.width > 500) {
+        await page.getByRole('button',{name:'Restart local connection'}).click();
+        await page.getByText('Connected locally',{exact:true}).waitFor({timeout:15000});
+      }
+      await page.waitForFunction(()=>[...document.querySelectorAll('dt')].some(
+        term=>term.textContent==='WebRTC transport bytes' && /^[1-9][0-9]* bytes$/.test(term.nextElementSibling.textContent),
+      ));
+      await page.getByRole('button',{name:'Stop',exact:true}).click();
+      await page.getByText('Lab usage saved.',{exact:true}).waitFor();
+    } else {
+      console.log('Loopback media check skipped because ICE is unavailable in this browser runtime.');
+    }
     await page.goto(base+'/admin');
     assert.equal(new URL(page.url()).pathname,'/dashboard');
     await page.getByRole('button',{name:'Sign out'}).click();
@@ -86,6 +113,9 @@ try {
     await page.getByRole('heading',{name:'Administration',exact:true}).waitFor();
     await page.reload();
     await page.getByRole('heading',{name:'Administration',exact:true}).waitFor();
+    await page.getByRole('heading',{name:'Usage over the last 30 days'}).waitFor();
+    await page.getByRole('button',{name:'Pause calls and disable simulation wallet'}).click();
+    await page.getByText('Call activation, simulation wallet and reservation API disabled.').waitFor();
     assert.deepEqual(errors,[]);
     await context.close();
     console.log(viewport.width, 'browser, offline recovery and mock auth checks passed');

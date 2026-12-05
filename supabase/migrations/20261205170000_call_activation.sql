@@ -1,4 +1,6 @@
 -- Invitations and allocations are simulation-only. No provider calls are introduced.
+alter table netbridge.simulation_wallet add column communication_paused boolean not null default false;
+
 create table netbridge.call_activations (
   id uuid primary key default gen_random_uuid(),
   caller_id uuid not null references auth.users(id),
@@ -35,6 +37,7 @@ language sql stable security definer set search_path = pg_catalog as $$
         o.state as allocation_state,
         case when a.cancelled_at is not null then 'cancelled'
              when a.expired_at is not null or a.expires_at <= statement_timestamp() then 'expired'
+             when (select communication_paused from netbridge.simulation_wallet where singleton) then 'paused'
              when a.accepted_at is not null then 'accepted'
              else 'ringing' end as state
       from netbridge.call_activations a
@@ -68,6 +71,8 @@ begin
 
   -- All financial transitions use the same lock order as the simulation worker.
   select * into strict wallet from netbridge.simulation_wallet where singleton for update;
+
+  if wallet.communication_paused and action in ('invite', 'accept') then return 'PAUSED'; end if;
 
   if action = 'invite' then
     if target is null or target = actor or request_key is null then return 'DENIED'; end if;
@@ -156,7 +161,18 @@ begin
 end
 $$;
 
+-- Keep the sweep and queue selection under one wallet lock. Drain older
+-- expirations before dispatch if a sweep reached its limit.
+create function netbridge.process_communication_queue()
+returns uuid
+language plpgsql volatile security definer set search_path = pg_catalog as $$
+begin
+  if netbridge.expire_call_activations() = 100 then return null; end if;
+  return (netbridge.process_simulation()).id;
+end
+$$;
+
 revoke all on function public.netbridge_call_state(), public.netbridge_call_action(text, uuid, uuid),
-  netbridge.expire_call_activations() from public, anon, authenticated;
+  netbridge.expire_call_activations(), netbridge.process_communication_queue() from public, anon, authenticated;
 grant execute on function public.netbridge_call_state(), public.netbridge_call_action(text, uuid, uuid) to authenticated;
-grant execute on function netbridge.expire_call_activations() to netbridge_simulation_worker;
+grant execute on function netbridge.expire_call_activations(), netbridge.process_communication_queue() to netbridge_simulation_worker;

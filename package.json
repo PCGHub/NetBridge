@@ -11,7 +11,7 @@
     "dev": "npm run build:packages && npm run dev -w @netbridge/web --",
     "build": "npm run build:packages && npm run build -w @netbridge/web",
     "typecheck": "npm run build:packages && npm run typecheck -w @netbridge/web",
-    "test": "npm run build:packages && node --test packages/*/tests/*.test.mjs",
+    "test": "npm run build:packages && node --test packages/*/tests/*.test.mjs tests/*.test.mjs",
     "build:packages": "npm run build -w @netbridge/core && npm run build -w @netbridge/provider-sim",
     "start": "npm run start -w @netbridge/web --",
     "test:labs": "node --test labs/*/*.test.mjs"

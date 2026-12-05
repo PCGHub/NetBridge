@@ -33,3 +33,7 @@ for attempt in $(seq 1 20); do
   sleep 1
 done
 node tests/browser/smoke.mjs
+
+if [[ ${NETBRIDGE_TEST_LIVEKIT:-false} == true ]]; then
+  node tests/browser/livekit.mjs
+fi

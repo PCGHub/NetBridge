@@ -20,6 +20,10 @@ function sessionFor(account, access_token) {
 }
 const session=sessionFor(user,token);
 let confirmed = false;
+const callId='00000000-0000-4000-a000-000000000028';
+let invitation=null;
+let walletEnabled=true;
+let labBytes=0;
 const numberId='00000000-0000-4000-a000-000000000010';
 const deviceId='00000000-0000-4000-a000-000000000011';
 let consent=null;
@@ -58,6 +62,27 @@ http.createServer(async (request, response) => {
     else if (body.operation==='add_device') devices=[{id:deviceId,alias:body.label}];
     else if (body.operation==='revoke_device' && body.item_id===deviceId) devices=[];
     else data='DENIED';
+  }
+  else if(path==='/rest/v1/rpc/netbridge_call_action' && (isAdmin || bearer==='Bearer '+token)) {
+    data='OK';
+    if (body.action==='invite' && !isAdmin && body.target===admin.id) {
+      invitation={id:callId,state:'ringing',recipient_reachable:false,allocation_state:'reserved'};
+    } else if (body.action==='accept' && isAdmin && invitation?.state==='ringing') {
+      invitation={...invitation,state:'accepted',recipient_reachable:true,allocation_state:'failed'};
+    } else if (body.action==='cancel' && invitation) invitation={...invitation,state:'cancelled'};
+    else if (body.action!=='presence') data='DENIED';
+  }
+  else if(path==='/rest/v1/rpc/netbridge_call_state' && (isAdmin || bearer==='Bearer '+token)) {
+    data={address:isAdmin ? admin.id : user.id,calls:invitation?[{...invitation,outgoing:!isAdmin}]:[]};
+  }
+  else if(path==='/rest/v1/rpc/netbridge_record_audio_lab' && (isAdmin || bearer==='Bearer '+token)) {
+    labBytes+=body.transport_bytes;
+    data=body.duration_ms>0;
+  }
+  else if(path==='/rest/v1/rpc/netbridge_communication_operations' && bearer==='Bearer '+adminStepUpToken) {
+    if (body.shutdown) walletEnabled=false;
+    data={walletEnabled,reservationEnabled:walletEnabled,ringing:0,unknownAllocations:0,
+      labSessions:labBytes?1:0,labTransportBytes:labBytes,labDurationMs:1000,simulatedCapturedKobo:0};
   }
   else if(path==='/rest/v1/rpc/netbridge_request_simulation' && request.headers.authorization==='Bearer '+token) {
     data=body.idempotency_key && body.product_id

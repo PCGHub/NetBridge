@@ -18,6 +18,7 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
   return <main>
     <Link href="/">NetBridge</Link>
     <h1>Account dashboard</h1>
+    <nav><Link href="/calls">Call activation</Link> · <Link href="/audio-lab">Audio lab</Link></nav>
     {status === 'logout-failed' && <p role="alert">Sign-out failed. Try again.</p>}
     <div className="grid">
       <div className="card">

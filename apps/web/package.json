@@ -13,6 +13,8 @@
     "@netbridge/provider-sim": "0.1.0",
     "@supabase/ssr": "^0.12.7",
     "@supabase/supabase-js": "^2.120.0",
+    "livekit-client": "^2.26.2",
+    "livekit-server-sdk": "^2.20.1",
     "next": "^16.5.0",
     "react": "^19.0.0",
     "react-dom": "^19.0.0"

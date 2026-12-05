@@ -39,11 +39,12 @@ begin
   ) then return null; end if;
 
   if shutdown is true then
-    update netbridge.simulation_wallet set enabled = false, api_enabled = false where singleton;
+    update netbridge.simulation_wallet set enabled = false, api_enabled = false, communication_paused = true where singleton;
     insert into netbridge.audit_logs (actor_id, action) values (actor, 'communication:simulation_shutdown');
   end if;
 
   return jsonb_build_object(
+    'communicationsPaused', (select communication_paused from netbridge.simulation_wallet where singleton),
     'walletEnabled', (select enabled from netbridge.simulation_wallet where singleton),
     'reservationEnabled', (select api_enabled from netbridge.simulation_wallet where singleton),
     'ringing', (select count(*) from netbridge.call_activations where cancelled_at is null

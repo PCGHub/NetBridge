@@ -15,8 +15,7 @@ case ${1:-} in
 esac
 
 while true; do
-  psql -X -w -At -v ON_ERROR_STOP=1 -c 'select netbridge.expire_call_activations()' >/dev/null
-  processed=$(psql -X -w -At -v ON_ERROR_STOP=1 -c 'select (netbridge.process_simulation()).id')
+  processed=$(psql -X -w -At -v ON_ERROR_STOP=1 -c 'select netbridge.process_communication_queue()')
   if [[ ${1:-} == --once ]]; then break; fi
   if [[ -z $processed ]]; then sleep 2; fi
 done
