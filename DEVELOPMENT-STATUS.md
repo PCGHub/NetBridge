@@ -19,4 +19,4 @@ NetBridge is an independent simulation application with a Next.js frontend, shar
 
 See [tests](TEST-REPORT.md), [deployment](DEPLOYMENT.md), and [recovery](CODEX-RESUME.md).
 
-The project owner reported the six baseline migrations applied to NetBridge Dev and the hosted catalog check passed. Two follow-up migrations are prepared locally. The workspace remains blocked from independently checking hosted state. [Hosted rollout](SUPABASE-DEV-ROLLOUT.md)
+The hosted rollout comment verifies all eight migrations applied in NetBridge Dev, 21 private RLS tables, 45 indexes, and no remaining foreign-key index findings. Cloud access still blocks direct hosted verification and account acceptance. [Hosted rollout](SUPABASE-DEV-ROLLOUT.md)

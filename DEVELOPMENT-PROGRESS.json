@@ -2,7 +2,7 @@
   "branch": "feat/netbridge-foundation",
   "baseline": "315589fa10b983a6d1693330b209da6a8a05a300",
   "pullRequest": "https://github.com/PCGHub/NetBridge/pull/1",
-  "checkpoint": "Reported hosted baseline recorded; advisor and recipient follow-ups verified locally",
+  "checkpoint": "Reported hosted history reconciled in staging for all eight migrations",
   "phases": {
     "1": "in progress",
     "2": "fixture-verified account flows and administrator TOTP; hosted acceptance pending",
@@ -35,10 +35,13 @@
     "Recorded owner-reported hosted migration history and catalog results",
     "Verified timestamp staging preserves original SQL bytes",
     "Verified 13 foreign-key indexes and event-trigger privilege hardening",
-    "Verified account consent and device labels with local fixtures"
+    "Verified account consent and device labels with local fixtures",
+    "Read and recorded verified PR rollout comment for all eight migrations",
+    "Mapped both follow-up migrations to hosted timestamps without duplicate staging",
+    "Added protected preview smoke check with local HTTPS fixture validation"
   ],
   "outstanding": [
-    "Cloud access, safeguarded hosted follow-up migration plan, hosted SMTP, TOTP and approved SMS acceptance",
+    "Cloud operator access, linked read-only CLI plan, hosted SMTP, Auth, TOTP and approved SMS acceptance",
     "Hosted reservation tests and supervised worker reconciliation",
     "Operator sandbox, WebRTC laboratory and physical tests",
     "Commercial dashboards and independently approved preview"
@@ -51,12 +54,12 @@
   ],
   "latestVerifiedApplicationCommit": "998f1fcff44f741d4f8c5b269efeda1763d44062",
   "latestPushedApplicationCommit": "998f1fcff44f741d4f8c5b269efeda1763d44062",
-  "nextAction": "Apply cloud access settings and obtain authorized operator access, verify hosted baseline history, then dry-run only pending timestamped migrations.",
+  "nextAction": "Apply cloud network settings, obtain project operator access, confirm the isolated staged linked dry run is empty, then configure approved SMTP and run protected hosted Auth acceptance.",
   "latestPushedRolloutCommit": "26ab6aa",
   "hostedDevelopment": {
     "projectRef": "gtszgdefljhplzeikewa",
-    "migrationStatus": "Project owner reports six baseline migrations applied unchanged; staged mapping verified locally and follow-ups pending",
-    "advisorStatus": "Reported findings reviewed; two follow-up migrations locally verified, hosted advisor rerun pending",
+    "migrationStatus": "PR comment verifies eight migrations applied; hosted linked dry run pending Codex access",
+    "advisorStatus": "PR comment verifies advisor refresh and zero missing foreign-key indexes; four authenticated RPC warnings to review",
     "authStatus": "Local auth, consent and device fixtures passed; hosted SMTP, TOTP and SMS pending",
     "previewStatus": "Pending independent Vercel project access"
   }

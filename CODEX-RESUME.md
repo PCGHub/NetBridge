@@ -3,18 +3,15 @@
 - Repository https://github.com/PCGHub/NetBridge
 - Branch https://github.com/PCGHub/NetBridge/tree/feat/netbridge-foundation
 - Draft PR https://github.com/PCGHub/NetBridge/pull/1
-- Verified application commit and pushed tip before this recovery update `998f1fcff44f741d4f8c5b269efeda1763d44062`. Use `git ls-remote origin refs/heads/feat/netbridge-foundation` for the current branch SHA. Workspace `/workspace/NetBridge`.
+- Latest application commit `998f1fcff44f741d4f8c5b269efeda1763d44062`. Use `git ls-remote origin refs/heads/feat/netbridge-foundation` for the current pushed branch SHA. Workspace `/workspace/NetBridge`.
 
-## Hosted baseline
+## Hosted state
 
-The project owner reports that NetBridge Dev (`gtszgdefljhplzeikewa`, eu-west-1, PostgreSQL 17.12) has applied all six baseline migrations and passed the hosted catalog checks. The 21 private tables have RLS, the catalog has 32 indexes, the wallet starts at zero kobo, both simulation switches are off, and there are zero enabled live providers.
+The [verified rollout comment](https://github.com/PCGHub/NetBridge/pull/1#issuecomment-7441394789) records eight applied migrations in NetBridge Dev (`gtszgdefljhplzeikewa`, eu-west-1, PostgreSQL 17.12). Hosted checks returned 21 private RLS tables, 45 indexes, zero direct client policies, restricted worker/RPC permissions, and no missing foreign-key indexes. Both simulation switches are off, the wallet is at zero kobo and no live provider is enabled.
 
-Do not reapply migrations 0001–0006. The timestamp-to-filename mapping is versioned in `supabase/hosted/netbridge-dev-migration-map.tsv`. Use [the staged CLI workflow](SUPABASE-DEV-ROLLOUT.md) to verify the remote rows and plan only the pending migrations. The workflow preserves existing history.
+Do not reapply any of the eight migrations. The staging map includes the follow-ups under hosted versions `20261205163203` and `20261205163205`. Use [the staged workflow](SUPABASE-DEV-ROLLOUT.md) from an isolated directory. At this checkpoint the linked dry run should be empty. Avoid direct pushes from the repository and leave migration history intact.
+Supabase CLI 2.75.0 matched all eight versions in a disposable history fixture and produced an empty dry run. A control dry run planned only a temporary future migration. The linked NetBridge Dev check is still pending.
 
-## Follow-up
+## Resume
 
-Two new timestamped migrations are locally verified. The first adds 13 foreign-key indexes and removes direct client access to the RLS event helper while preserving automatic RLS. The second adds masked recipient reads, phone sync from confirmed Supabase Auth data, revocable consent and device labels. Local PostgreSQL and desktop/mobile Chromium fixture checks passed. SMS stays off by default and requires an approved sender and test plan.
-
-Cloud CONNECT still returned HTTP 403 for the Supabase project and Management API. The scoped network grant is saved in the cloud draft, and this runtime has no Supabase operator credential binding. No follow-up migration, hosted Auth or SMTP change, advisor rerun, hosted reservation, or Vercel deployment was performed.
-
-Next action: apply the saved network settings, grant authorized access to the dedicated project, run the read-only history check, and confirm the staged dry run lists only the approved new migrations. Then refresh both advisors and run [hosted acceptance](AUTH-ACCEPTANCE.md) in the protected preview. Vercel project and GitHub App access still need confirmation. See [validation](TEST-REPORT.md) and [outstanding work](OUTSTANDING.md).
+Cloud CONNECT still returns HTTP 403 for the project and Management API. This runtime has no Supabase operator binding or Vercel access. Apply the saved cloud access settings and obtain authorized NetBridge Dev operator access. Run the read-only history check and an isolated linked CLI dry run before any future database push. Then configure approved SMTP and run [hosted authentication acceptance](AUTH-ACCEPTANCE.md) in a protected Preview deployment. SMS and simulated purchases remain disabled by default. No Vercel preview URL is available. See [outstanding work](OUTSTANDING.md) and [test results](TEST-REPORT.md).

@@ -45,3 +45,7 @@ Migrations create the no-login `netbridge_simulation_worker` role. In an approve
 5. To stop new reservations everywhere, disable api_enabled in the database. Disable enabled as well to stop the worker. Removing the web flag alone disables only the Next.js route. The authenticated RPC enforces verified email, self-owned verified recipient, active consent, eligibility, rate limits, and the transactional wallet checks even when called directly.
 
 For the approved NetBridge Dev project, use the [project-specific rollout](SUPABASE-DEV-ROLLOUT.md) for access, migrations, catalog and advisor checks.
+
+### Verify a protected preview
+
+After the approved Preview deployment is available, run `node scripts/check-protected-preview.mjs https://<preview-origin>` with Node.js 24. If Deployment Protection blocks this check, supply the Vercel project's approved automation bypass token using the secure `NETBRIDGE_VERCEL_PREVIEW_BYPASS` binding. The check sends it only to the specified HTTPS origin and rejects redirects. It verifies the simulation homepage, nonce probe and the default-off response to an anonymous sponsorship request. Run the separate hosted Auth runbook with disposable test accounts.

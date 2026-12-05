@@ -10,12 +10,12 @@ For hosted work, grant access to NetBridge Dev to an operator who can run SQL, v
 
 ## Existing hosted migration history
 
-The project owner reports that the six original migrations were applied unchanged, in order, through the Supabase integration on PostgreSQL 17.12 in eu-west-1. The hosted version numbers are recorded in [the migration map](supabase/hosted/netbridge-dev-migration-map.tsv). The baseline verify script passed with 21 RLS-enabled tables and 32 indexes. The two simulation switches are off, the wallet has zero kobo, and there are zero enabled live providers.
+The [verified hosted rollout comment](https://github.com/PCGHub/NetBridge/pull/1#issuecomment-7441394789) records all eight migrations applied unchanged on PostgreSQL 17.12 in eu-west-1. The hosted catalog checks passed with 21 RLS tables, 45 indexes, zero direct client policies, an active RLS event trigger, and restricted RPC and worker grants. The wallet is at zero kobo, both simulation switches are off, and no live providers are enabled.
 
-**Never replay migrations 0001–0006 on this project or run a CLI push from the repository workdir.** To reconcile the filename and history mismatch without changing hosted history:
+**Do not reapply any of the eight migrations or run a CLI push from the repository workdir.** The [migration map](supabase/hosted/netbridge-dev-migration-map.tsv) maps all eight source files to their actual hosted versions. The follow-ups use hosted versions `20261205163203` and `20261205163205`. Staging copies each mapped file once with its hosted version and retains original SQL bytes.
 
-1. Confirm the selected project and run [the read-only history check](supabase/checks/netbridge-dev-history.sql). Require all six exact name/version matches, inspect recorded statements against the repository where available, and review any other history rows before proceeding.
-2. Run the staging script from the repository. It copies the original six SQL files using the exact hosted timestamps, adds new timestamped migrations and leaves repository files and hosted history intact.
+1. Confirm the selected project and run [the read-only history check](supabase/checks/netbridge-dev-history.sql). Require all eight exact name/version matches, inspect recorded statements against the repository where available, and review any unexpected history rows.
+2. Run the staging script from the repository root and use the isolated workdir:
 
    ```sh
    stage="$(bash scripts/stage-netbridge-dev-migrations.sh)"
@@ -26,8 +26,8 @@ The project owner reports that the six original migrations were applied unchange
    supabase db push --linked --dry-run
    ```
 
-3. Confirm the dry run lists only the approved follow-up migrations. If it lists any baseline migration or an unexpected version, stop and compare history with the recorded SQL. Once the plan is confirmed, use `supabase db push --linked` from the same staged workdir. No repair or replay is needed for the reported mapping.
-4. Refresh the Security and Performance Advisors and run [the advisor follow-up check](supabase/checks/advisor-hardening.sql). The new migration restricts direct execution of the managed RLS helper, preserves its event trigger, adds foreign-key indexes, and keeps the required queue, lookup and settlement indexes. The private RLS tables intentionally have no direct client policies. Review the authenticated security-definer RPC findings as deliberate app entry points with restricted grants and fixed search paths.
+3. At this checkpoint the expected plan is empty. For future changes, only explicitly approved new migrations may appear. If any of the eight already-applied migrations appear, stop and compare history with the original SQL. The verified mapping requires no migration repair or replay.
+4. The rollout comment reports no remaining unindexed foreign keys. Review the four authenticated security-definer RPC findings against their fixed search paths, caller-identity checks and restricted grants. The 21 private RLS tables intentionally have no direct client policies. Preserve indexes needed by the simulation even when an unused-index notice appears on this unexercised database.
 
 ## Auth, SMTP and application
 
@@ -35,7 +35,7 @@ Configure the approved SMTP provider in the NetBridge Dev Auth dashboard, with a
 
 In the **Preview** scope set `NEXT_PUBLIC_SUPABASE_URL`, the project's `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`, and `NETBRIDGE_APP_ORIGIN`. Keep `NETBRIDGE_SIMULATION_ONLY=true` and `NETBRIDGE_ENABLE_SPONSORSHIP_WRITES=false` during Auth acceptance. Run [AUTH-ACCEPTANCE.md](AUTH-ACCEPTANCE.md) for registration, confirmation, login, recovery, session persistence and step-up. Continue with capped simulated reservations only after those tests pass. Use dedicated eligible test users and record only redacted evidence. Switch off both database wallet flags at the end of testing.
 
-For Vercel, obtain project and preview deployment access on the intended team, and ensure its GitHub App can access `PCGHub/NetBridge`. Follow the protected Preview setup in [DEPLOYMENT.md](DEPLOYMENT.md). The reported baseline rollout is complete. The staged CLI history plan, advisor follow-up, real email and authentication, hosted reservations and a preview URL still require access.
+For Vercel, obtain project and preview deployment access on the intended team, and ensure its GitHub App can access `PCGHub/NetBridge`. Follow the protected Preview setup in [DEPLOYMENT.md](DEPLOYMENT.md). The baseline and two advisor/account follow-up migrations are reported complete. The linked CLI dry run, real email and authentication, hosted reservations and a preview URL still require access.
 
 ## Phone, consent, devices and worker acceptance
 
