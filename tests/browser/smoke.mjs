@@ -48,6 +48,33 @@ try {
     await page.getByRole('heading',{name:'Account dashboard'}).waitFor();
     await page.goto(base+'/auth/confirm?type=recovery&token_hash=fixture-hash');
     await page.getByRole('heading',{name:'Update password'}).waitFor();
+    await page.goto(base+'/account');
+    const adminLogin=page.locator('form').filter({has:page.getByRole('heading',{name:'Sign in'})});
+    await adminLogin.getByLabel('Email').fill('admin@example.test');
+    await adminLogin.getByLabel('Password').fill('fixture-password');
+    await adminLogin.getByRole('button',{name:'Sign in'}).click();
+    await page.getByRole('heading',{name:'Account dashboard'}).waitFor();
+    await page.goto(base+'/admin');
+    await page.getByRole('heading',{name:'Administrator verification'}).waitFor();
+    if (viewport.width > 500) {
+      await page.getByRole('button',{name:'Set up authenticator'}).click();
+      await page.getByText('FIXTURESETUPKEY').waitFor();
+      await page.getByLabel('Authenticator code').fill('123456');
+      await page.getByRole('button',{name:'Confirm authenticator'}).click();
+    } else {
+      await page.getByLabel('Authenticator code').fill('000000');
+      await page.getByRole('button',{name:'Verify'}).click();
+      await page.getByText('Verification failed. Enter a current code.',{exact:true}).waitFor();
+      await page.waitForFunction(() => {
+        const input = document.querySelector('input[name="code"]');
+        return input && input.value === '' && !input.form.querySelector('button').disabled;
+      });
+      await page.getByLabel('Authenticator code').fill('123456');
+      await page.getByRole('button',{name:'Verify'}).click();
+    }
+    await page.getByRole('heading',{name:'Administration',exact:true}).waitFor();
+    await page.reload();
+    await page.getByRole('heading',{name:'Administration',exact:true}).waitFor();
     assert.deepEqual(errors,[]);
     await context.close();
     console.log(viewport.width, 'browser, offline recovery and mock auth checks passed');

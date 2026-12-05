@@ -18,7 +18,7 @@ The database test starts an isolated PostgreSQL 17 container with no network. Th
 
 ## Vercel preview configuration
 
-1. In team `pcgrowthhub-2263s-projects`, use a confirmed independent NetBridge project named `pcgh-netbridge` and connect `PCGHub/NetBridge`. Verify access and any billing or project-creation approval before provisioning.
+1. In team `pcgrowthhub-2263s-projects`, use a confirmed independent NetBridge project named `pcgh-netbridge` and connect `PCGHub/NetBridge`. Ask a Vercel team member with project import and preview deployment permission to confirm project access. The Vercel GitHub App must have access to PCGHub/NetBridge. If no independent project exists, obtain approval before creating it.
 2. Select Next.js and Node.js 24.x. Set Root Directory to `apps/web` and enable inclusion of monorepo source outside that directory. Use `cd ../.. && npm ci` for Install and `cd ../.. && npm run build` for Build. Use the default Next.js output directory.
 3. In the Preview environment only, use `NETBRIDGE_SIMULATION_ONLY=true` and `NETBRIDGE_ENABLE_SPONSORSHIP_WRITES=false`. Keep the preview on `feat/netbridge-foundation` with Deployment Protection. Select a Preview deployment.
 4. Verify the deployment by checking the homepage, probe nonce echo, simulated catalogue, and HTTP 503 sponsorship rejection. Record the deployment ID and commit from Vercel. No Vercel deployment was created in this session.
@@ -29,9 +29,17 @@ Leave account configuration blank for a simulation-only preview. For an account-
 
 - Set `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`, and `NETBRIDGE_APP_ORIGIN`. This web app accepts publishable keys only. It does not require a Supabase service role key.
 - Enable email confirmations. Set Site URL to the exact preview origin and allowlist its `/auth/confirm` URL. In the confirmation template use `{{ .RedirectTo }}?token_hash={{ .TokenHash }}&type=email`, and use the same form with `type=recovery` in the recovery template. Configure approved SMTP and test delivery with dedicated test accounts.
-- The admin route requires verified Supabase `app_metadata.role = admin` assigned by a privileged operator and an AAL2 session. MFA enrollment and step-up UI are still pending. No browser route grants roles.
-- Apply migrations only to the dedicated project after review. The simulation wallet and routines remain owner-only, even when accounts work.
+- The admin route requires verified Supabase `app_metadata.role = admin` assigned by a privileged operator and an AAL2 session. The admin UI supports TOTP enrollment and step-up. No browser route grants roles.
+- Apply migrations only to the dedicated project after review. Raw wallet and financial routines remain owner-only. The authenticated reservation RPC has a separate, default-off database switch.
 
 ## Simulated queue worker
 
 Migrations create the no-login `netbridge_simulation_worker` role. In an approved independent database, grant membership only to a dedicated login with secure credential injection. Use libpq variables `PGHOST`, `PGPORT`, `PGDATABASE`, `PGUSER` and `PGPASSFILE` as appropriate. Set `NETBRIDGE_SIMULATION_WORKER_ENABLED=true` and run `bash scripts/run-simulation-worker.sh --once` to check access. Remove `--once` under a process supervisor to poll. The wallet is disabled by default. The worker cannot reserve or resolve unknown orders and does not contact a provider. Leave it off until an operator has configured the dedicated simulation wallet.
+
+## Activate authenticated simulation in a protected preview
+
+1. Apply migrations to the approved independent database and run [hosted auth acceptance](AUTH-ACCEPTANCE.md). Keep account and SMTP configuration out of repository files.
+2. The operator must configure a capped **simulated** wallet, eligible test accounts and verified self-owned recipients with explicit, recorded consent expiry. To revoke consent, set the recipient record's revoked_at. The API does not accept recipient identifiers, consent claims, amounts or simulation outcomes from browser clients.
+3. Enable the approved wallet and its database api_enabled column. This is the authoritative switch for both the web API and the authenticated Supabase RPC. Set NETBRIDGE_SIMULATION_ONLY=true and NETBRIDGE_ENABLE_SPONSORSHIP_WRITES=true in the protected Preview environment to expose the HTTP path.
+4. Send a same-origin POST to /api/v1/sponsorship/request with Content-Type application/json, an Idempotency-Key of 16–128 URL-safe letters, digits, underscores or hyphens, and a JSON body containing only productId. Supported fixture products are sim-mtn-100 and sim-glo-100. Accepted requests return 202 and a synthetic reservation. Clients should reuse the key after a transient failure.
+5. To stop new reservations everywhere, disable api_enabled in the database. Disable enabled as well to stop the worker. Removing the web flag alone disables only the Next.js route. The authenticated RPC enforces verified email, self-owned verified recipient, active consent, eligibility, rate limits, and the transactional wallet checks even when called directly.

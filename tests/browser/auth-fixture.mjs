@@ -6,8 +6,19 @@ const user = {
   app_metadata: {}, user_metadata: { role: 'admin' },
   created_at: '2026-12-05T00:00:00Z',
 };
-const token = ['{"alg":"HS256","typ":"JWT"}', JSON.stringify({ sub:user.id, aal:'aal1', exp: Math.floor(Date.now()/1000)+3600 }), 'fixture'].map(x=>Buffer.from(x).toString('base64url')).join('.');
-const session = { access_token:token, token_type:'bearer', expires_in:3600, refresh_token:'local-fixture', user };
+const admin = { ...user, id:'00000000-0000-4000-a000-000000000002', email:'admin@example.test', app_metadata:{role:'admin'}, factors:[] };
+const factorId='00000000-0000-4000-a000-000000000003';
+function accessToken(account, aal) {
+  return ['{"alg":"HS256","typ":"JWT"}', JSON.stringify({sub:account.id,aal,exp:Math.floor(Date.now()/1000)+3600}), 'fixture']
+    .map(value=>Buffer.from(value).toString('base64url')).join('.');
+}
+const token = accessToken(user,'aal1');
+const adminToken = accessToken(admin,'aal1');
+const adminStepUpToken = accessToken(admin,'aal2');
+function sessionFor(account, access_token) {
+  return {access_token,token_type:'bearer',expires_in:3600,refresh_token:'local-fixture',user:account};
+}
+const session=sessionFor(user,token);
 let confirmed = false;
 http.createServer(async (request, response) => {
   const chunks=[];
@@ -15,7 +26,20 @@ http.createServer(async (request, response) => {
   const body=chunks.length ? JSON.parse(Buffer.concat(chunks)) : {};
   const path=new URL(request.url,'http://127.0.0.1:3900').pathname.replace('/auth/v1','');
   let code=200, data={};
-  if(path==='/user' && request.headers.authorization==='Bearer '+token) data=user;
+  const bearer=request.headers.authorization;
+  const isAdmin=bearer==='Bearer '+adminToken || bearer==='Bearer '+adminStepUpToken;
+  if(path==='/user' && isAdmin) data=admin;
+  else if(path==='/user' && bearer==='Bearer '+token) data=user;
+  else if(path==='/token' && body.email===admin.email && body.password==='fixture-password') data=sessionFor(admin,adminToken);
+  else if(path==='/factors' && isAdmin && body.factor_type==='totp') {
+    admin.factors=[{id:factorId,status:'unverified',factor_type:'totp'}];
+    data={id:factorId,type:'totp',totp:{secret:'FIXTURESETUPKEY'}};
+  }
+  else if(path==='/factors/'+factorId+'/challenge' && isAdmin) data={id:'fixture-challenge'};
+  else if(path==='/factors/'+factorId+'/verify' && isAdmin && body.code==='123456' && body.challenge_id==='fixture-challenge') {
+    admin.factors[0].status='verified';
+    data=sessionFor(admin,adminStepUpToken);
+  }
   else if(path==='/rest/v1/rpc/netbridge_simulation_account_summary' && request.headers.authorization==='Bearer '+token) data={
     simulation:true, recipientVerified:true, eligible:true,
     allocations:[{id:'fixture-order',product_id:'sim-mtn-100',state:'delivered',amount_kobo:10000}],
