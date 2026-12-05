@@ -1,8 +1,20 @@
-# Status, 5 December 2026
+# NetBridge development status
 
-- Phase 1: partial public documentation research (VTpass, BudPay, MTN gifting); no provider account verification.
-- Phase 2: repo foundation validated and database migration tested against local PostgreSQL; auth remains unimplemented.
-- Phase 3: in-memory simulated provider and pure allocation policy helpers tested; persistent transactional allocation service not implemented.
-- Phase 4: browser advisory network indicators and pure quality assessment implemented; active probes not implemented.
-- Phase 5–12: not completed.
-- See TEST-REPORT.md for verification and OUTSTANDING.md for work needed before protected write paths are available.
+NetBridge is an independent simulation application with a Next.js frontend, shared TypeScript packages, and an isolated PostgreSQL simulation engine. The authenticated dashboard has a scoped read path for eligibility and allocation history. Account setup is optional. The admin route has role and MFA gates, with operational controls still pending.
+
+| Phase | Status | Evidence and remaining work |
+| --- | --- | --- |
+| 1. Feasibility | In progress | Existing research and official links retained. Direct VTpass and Airtel documentation checks failed at the cloud proxy. Verify pricing, portability, operator terms and regulatory requirements. |
+| 2. Foundation | Mock-tested authentication | Registration, login, email confirmation, recovery, reload and protected routes wired through Supabase SSR. Browser fixture checks do not establish real email delivery. Phone ownership, consent and device-management interfaces, and MFA enrollment remain open. |
+| 3. Sponsorship | Locally verified | Integer-kobo PostgreSQL wallet, cooldown, idempotency, daily and monthly ceilings, persistent queue and ledger, delayed and uncertain outcomes, and a least-privilege simulated worker. HTTP writes and a hosted worker deployment are pending. |
+| 4. Connectivity | Locally verified | Active nonce probe, shared aggregation, status changes and offline recovery tested. Bandwidth, RTP loss and jitter, durable offline requests and server-side rate limiting remain open. |
+| 5. Provider | Mock-tested | VTpass contract kit requires an injected transport. Credentialed sandbox, catalogue normalization, provider observability and documented webhook integration remain pending. |
+| 6. Activation | Mock-tested | Decision planning and delivery/reachability gates exercised. Persistent activation and licensed operator channels remain open. |
+| 7. Audio | Mock-tested | Audio policy, payload estimates and counter deltas exercised. LiveKit/WebRTC transport, negotiated profiles, impaired-link testing and measurement remain open. |
+| 8. Security | Locally verified in part | RLS, scoped SQL reads, worker privileges, SQL cross-account isolation and concurrent budget enforcement verified. Admin workflows, persistent rate limiting, provider signatures, fraud tooling and wider acceptance remain open. |
+| 9. Acceptance | Physical verification pending | Two-phone runbook, evidence template and field validator are available. No carrier balances or physical calls measured. |
+| 10. Commercial | Locally verified model | Illustrative forecast and six local tests. Actual prices, payments, persisted usage, analytics UI and capacity remain open. |
+| 11. Preview | Hosted verification pending | Workspace production build and local Chromium checks pass. Vercel team access and independent project have not been verified. |
+| 12. VoiceBridge | Mock-tested | Offline admission contract, consent and reconciliation gates exercised. Service authentication, identity mapping and real VoiceBridge integration remain pending. |
+
+See [tests](TEST-REPORT.md), [deployment](DEPLOYMENT.md), and [recovery](CODEX-RESUME.md).

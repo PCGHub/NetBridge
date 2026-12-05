@@ -1,9 +1,10 @@
 # NetBridge follow-up
 
-1. Set up a **new independent** Supabase project with explicit approval; never connect existing PCGH production database.
-2. Implement Supabase login and verified phone ownership, API authentication/authorization, admin roles, endpoint-specific rate limits, consent and fraud controls.
-3. Implement transactional PostgreSQL RPC for reserve/capture/release/limit enforcement, idempotent dispatch via persistent outbox/worker and reconciliation of uncertain purchases. Do not use in-memory simulator for financial ledger.
-4. Implement signed provider webhooks, replay protection, status polling, operator mapping and current price catalog; test approved sandbox first.
-5. Implement admin dashboard and emergency shutdown, persistent eligible recipients and allocation history.
-6. Add latency and loss probes, WebRTC/Opus two-phone lab and data accounting, guarded physical tests.
-7. No live purchase, real production integration, deployment or physical claim without explicit user approval.
+1. Configure an approved, independent NetBridge Supabase environment and secure preview SMTP. Verify registration, confirmation, recovery, session revocation, protected account APIs, and AAL2 using dedicated test accounts. Build verified phone enrollment, revocable consent, profile and device management, and admin MFA enrollment.
+2. Add a narrowly scoped authenticated simulation request path with authoritative eligibility, rate limits and audit records. Wire job supervision for the simulation worker, bounded reconciliation of existing references, administrator controls and cross-instance acceptance. Keep live purchases disabled.
+3. Verify VTpass and operator contracts from an authorized network. Obtain approved sandbox credentials, normalize the catalogue, implement provider-specific verification and durable event replay protection, and reconcile timeouts by original reference. Avoid automatic purchase repeats.
+4. Persist activation and consent, integrate verified reachability with admission, and test Wi-Fi and approved bootstrap cases separately. Obtain operator authorization before USSD/SMS work.
+5. Build the independent WebRTC/LiveKit laboratory and run impaired network, transport usage and two-phone evidence checks. Obtain devices, authorized test SIMs and an explicit cap before any real allocation.
+6. Use verified prices and carrier measurements in the commercial model, build usage analytics and management, and test API, ledger and communication capacity independently.
+7. Provision only an approved independent Vercel preview and verify the exact deployment URL and ID. Leave production and the draft PR untouched during preview validation.
+8. Define VoiceBridge service identity and PUN mapping in NetBridge. Real integration needs security, financial and physical acceptance followed by explicit approval.

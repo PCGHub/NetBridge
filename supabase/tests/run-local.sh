@@ -8,7 +8,14 @@ for attempt in $(seq 1 30); do
   if docker exec "$db" pg_isready -U postgres >/dev/null; then break; fi
   sleep 1
 done
-sql -c 'create role anon; create role authenticated; create schema auth; create table auth.users (id uuid primary key);'
+sql <<'SQL'
+create role anon;
+create role authenticated;
+create schema auth;
+create table auth.users (id uuid primary key);
+create function auth.uid() returns uuid language sql stable
+as $$ select nullif(current_setting('request.jwt.claim.sub', true), '')::uuid $$;
+SQL
 for migration in supabase/migrations/*.sql; do sql < "$migration"; done
 sql < supabase/tests/simulation.sql
 
@@ -26,3 +33,39 @@ wait "$first"
 grep -q SIMULATION_LIMIT "$output"
 test "$(sql -Atc "select count(*) from netbridge.simulation_ledger where event = 'reserve'")" = 1
 echo 'PostgreSQL simulation, RLS, shutdown, idempotency, retry and concurrent budget checks passed'
+
+# An older repeatable-read snapshot cannot bypass the wallet lock.
+sql -c 'truncate netbridge.simulation_ledger, netbridge.simulation_orders;'
+worker_log=$(mktemp)
+trap 'rm -f "$output" "$worker_log"; docker stop "$db" >/dev/null' EXIT
+sql >"$worker_log" 2>&1 <<'SQL' &
+\set VERBOSITY verbose
+begin isolation level repeatable read;
+select count(*) from netbridge.simulation_orders;
+select pg_sleep(3) /* stale-wallet-snapshot */;
+select netbridge.reserve_simulation('00000000-0000-0000-0000-000000000002','stale-other-key-001','sim-mtn-100','success');
+commit;
+SQL
+stale=$!
+active=
+for attempt in $(seq 1 25); do
+  active=$(sql -Atc "select count(*) from pg_stat_activity where pid <> pg_backend_pid() and query like '%/* stale-wallet-snapshot */%' and wait_event = 'PgSleep'")
+  if [[ $active == 1 ]]; then break; fi
+  sleep 0.1
+done
+test "$active" = 1
+sql -c "select netbridge.reserve_simulation('00000000-0000-0000-0000-000000000001','stale-first-key-001','sim-mtn-100','success');"
+if wait "$stale"; then
+  echo 'Expected the stale snapshot to fail serialization' >&2
+  exit 1
+fi
+grep -q 40001 "$worker_log"
+test "$(sql -Atc "select count(*) from netbridge.simulation_ledger where event = 'reserve'")" = 1
+echo 'Stale repeatable-read snapshot rejected'
+
+sql -c "create role netbridge_worker_fixture login in role netbridge_simulation_worker; truncate netbridge.simulation_ledger, netbridge.simulation_orders;"
+sql -c "select netbridge.reserve_simulation('00000000-0000-0000-0000-000000000001','worker-cli-key-001','sim-mtn-100','success');"
+docker exec -i -e PGHOST=/var/run/postgresql -e PGDATABASE=postgres -e PGUSER=netbridge_worker_fixture \
+  -e NETBRIDGE_SIMULATION_WORKER_ENABLED=true "$db" bash -s -- --once < scripts/run-simulation-worker.sh
+test "$(sql -Atc "select state from netbridge.simulation_orders where request_key = 'worker-cli-key-001'")" = delivered
+echo 'Least-privilege worker command processed a durable queued order'

@@ -17,6 +17,7 @@
     "test:labs": "node --test labs/*/*.test.mjs"
   },
   "devDependencies": {
+    "playwright-core": "^1.65.2",
     "typescript": "^5.7.3"
   }
 }

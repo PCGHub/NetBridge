@@ -1,5 +1,7 @@
-# Codex handoff — PCGH NetBridge
+# NetBridge handoff
 
-Repository: https://github.com/PCGHub/NetBridge
+Continue from `feat/netbridge-foundation` in https://github.com/PCGHub/NetBridge/pull/1. The original README is preserved. See [recovery](CODEX-RESUME.md) for checkpoint verification and [status](DEVELOPMENT-STATUS.md) before starting new work.
 
-The GitHub ChatGPT integration has **read access** but branch creation failed with HTTP 403 `Resource not accessible by integration`. A standalone architecture source package was created offline from the README blueprint. Extract this archive, copy its contents over a fresh checkout **without overwriting the existing README**. Create branch `feat/netbridge-foundation` from main. Verify diff, run `npm install`, `npm run typecheck`, `npm test`, and `npm run build`. Fix issues, add lockfile, commit, push and open a draft PR. Preserve independent simulation-only behavior. No real data purchases or deployments without user approval. Do not modify VoiceBridge or other PCGH repositories. Follow `OUTSTANDING.md` for higher-risk remaining implementation. If any task is blocked, record exact error and move to unrelated tasks; do not fabricate passing tests or deployment links.
+The application exposes read-only simulation and optional Supabase account access. The authenticated dashboard reads a sanitized account-only SQL summary. The simulated worker polls durable orders in isolated PostgreSQL. Browser write endpoints remain disabled. Offline labs do not contact providers or VoiceBridge.
+
+Run the checks in [deployment](DEPLOYMENT.md). Resume with independent hosted auth and worker readiness plus a protected simulated request path after consent, persistent rate limits and audit controls are wired. Keep real purchases disabled and require separate approval for hosted resources or operator and device trials.

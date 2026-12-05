@@ -1,8 +1,21 @@
-# Foundation validation
+# NetBridge validation
 
-- Clean npm installation from the lockfile, Next.js route type generation, workspace type checking, and optimized production build passed on Node.js 24.
-- All 13 Node tests passed. They exercise connectivity advice, sponsorship budget and shutdown policy, transaction state rules, input validation, simulated provider outcomes, and concurrent idempotency.
-- The production server returned the simulation-only homepage and disabled sponsorship button. Runtime checks covered all seven API routes. The catalogue and connectivity status returned 200, eligibility and transaction access returned 401, and sponsorship requests, diagnostics ingestion, and webhooks returned 503. Sponsorship remained disabled even with write-enabling environment values during the local smoke test.
-- The migration applied to disposable PostgreSQL 17 with a minimal Supabase auth schema and roles. All 16 NetBridge tables had row-level security enabled and denied client table privileges. Hosted Supabase behavior remains unverified.
-- The npm audit reported zero known vulnerabilities in the installed dependency tree. The GitHub Actions workflow passed actionlint.
-- Browser hydration, live providers, and physical device testing remain outside the verified foundation.
+## Local and fixture results
+
+| Command or check | Result |
+| --- | --- |
+| `npm ci --no-audit --no-fund` | Clean lockfile install on Node.js 24 |
+| `npm run typecheck`, `npm run build` | Workspace TypeScript and optimized Next.js build passed |
+| `npm test` | 16 tests passed |
+| `npm run test:labs` | 70 fixture and offline tests passed |
+| `python3 -B -m unittest discover -s labs/commercial` | Six commercial model tests passed |
+| `npm audit --audit-level=moderate` | Zero known vulnerabilities reported |
+| `actionlint`, `bash -n`, `git diff --check` | Workflow, shell syntax and whitespace checks passed |
+| `bash supabase/tests/run-local.sh` | Disposable PostgreSQL 17. SQL migrations, 20-table RLS, client isolation, self-only history, budget, idempotency, worker privilege, delayed/unknown outcomes, shutdown and stale-snapshot races checked. |
+| `bash tests/browser/run-local.sh` | Chromium 1365×900 and 390×844. Hydration, viewport overflow, probe, offline recovery, disabled writes, fixture confirmation/login/reload/sign-out/recovery and forged admin metadata rejection. Mobile viewport emulation only. |
+
+The local HTTP smoke covered the simulation homepage, catalogue, connectivity status and probe, probe validation, account and eligibility access, transaction denial and disabled request, diagnostics and webhook routes. A loopback probe load check returned all 750 expected nonce responses at up to 30 concurrent requests. The observed p95s were 4 ms for 50 requests at concurrency 1, 35 ms for 200 at 10, and 98 ms for 500 at 30. This is an application probe measurement on one machine. It does not establish database, telephony, or production capacity.
+
+## Pending external verification
+
+No real SMTP delivery, hosted Supabase acceptance, operator sandbox call, physical phone test, financial transaction or Vercel deployment occurred. Static workflow linting does not represent a separate full application lint suite. Use the draft pull request to verify the hosted run results for the exact commit.

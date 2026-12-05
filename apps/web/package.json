@@ -11,6 +11,8 @@
   "dependencies": {
     "@netbridge/core": "0.1.0",
     "@netbridge/provider-sim": "0.1.0",
+    "@supabase/ssr": "^0.12.7",
+    "@supabase/supabase-js": "^2.120.0",
     "next": "^16.5.0",
     "react": "^19.0.0",
     "react-dom": "^19.0.0"

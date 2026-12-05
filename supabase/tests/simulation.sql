@@ -78,8 +78,37 @@ begin
   perform pg_temp.ensure((netbridge.process_simulation()).state = 'pending', 'delayed simulation');
   perform pg_temp.ensure((netbridge.process_simulation()).id is null, 'delay remains queued');
   update netbridge.simulation_orders set ready_at = clock_timestamp() where state = 'pending';
-  perform pg_temp.ensure((netbridge.process_simulation()).state = 'delivered', 'pending order recovers across transactions');
+  perform pg_temp.ensure((netbridge.process_simulation()).state = 'delivered', 'pending order completes once due');
 end $$;
+
+select pg_temp.ensure(not has_function_privilege('anon',
+  'public.netbridge_simulation_account_summary()', 'EXECUTE'), 'anon may access protected summary');
+set role authenticated;
+set request.jwt.claim.sub = '00000000-0000-0000-0000-000000000001';
+select pg_temp.ensure(
+  (select jsonb_array_length(summary->'allocations') = 1
+    and summary->'allocations'->0->>'state' = 'failed'
+    and summary->>'eligible' = 'true'
+    and summary->'allocations'->0->>'request_key' is null
+    from public.netbridge_simulation_account_summary() summary),
+  'own history only with sanitized fields'
+);
+set request.jwt.claim.sub = '00000000-0000-0000-0000-000000000003';
+select pg_temp.ensure(
+  (select summary->'allocations' = '[]'::jsonb from public.netbridge_simulation_account_summary() summary),
+  'third account cannot read another account history'
+);
+reset role;
+
+select pg_temp.ensure(not has_table_privilege('netbridge_simulation_worker',
+  'netbridge.simulation_orders', 'SELECT,INSERT,UPDATE,DELETE'), 'worker has raw table access');
+select pg_temp.ensure(not has_function_privilege('netbridge_simulation_worker',
+  'netbridge.settle_simulation(uuid,text)', 'EXECUTE'), 'worker can resolve unknown orders');
+update netbridge.simulation_wallet set daily_cap_kobo = 20000;
+select netbridge.reserve_simulation('00000000-0000-0000-0000-000000000001','worker-fail-key-01','sim-mtn-100','failure');
+set role netbridge_simulation_worker;
+select pg_temp.ensure((netbridge.process_simulation()).state = 'failed', 'worker cannot process queued failed scenario');
+reset role;
 
 truncate netbridge.simulation_ledger, netbridge.simulation_orders;
 update netbridge.simulation_wallet set budget_kobo = 10000;

@@ -12,3 +12,7 @@
 Obtain written pricing, terms, KYC, supported minimum bundles, funded wallet requirement, idempotency guarantees, delivery status APIs, signed webhooks, refunds, limits, commercial permissions and support escalation. Only an adapter with verified documentation and approved credentials may move beyond simulation.
 
 No actual prices or provider performance claims verified by a live account. Only the local simulation catalogue contains fixed *fictional* test prices.
+
+## Master consolidation verification
+
+The supplied VTpass sandbox contract kit passed fixture tests. Direct requests to the official VTpass MTN, Glo, response-code and purchase documentation and the Airtel developer portal returned HTTP 403 at the cloud CONNECT proxy. Current authentication contracts, catalogue prices and minimum sizes, expiration, rate limits, portability behavior, webhook signing and operator terms are unverified. To continue, read the official documentation from an approved network and obtain an authorized sandbox account. Use a fixture-only adapter until those checks are complete. No operator billing, zero rating or commercial capability was established.
