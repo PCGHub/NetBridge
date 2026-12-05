@@ -3,7 +3,7 @@
 - Repository https://github.com/PCGHub/NetBridge
 - Branch https://github.com/PCGHub/NetBridge/tree/feat/netbridge-foundation
 - Draft PR https://github.com/PCGHub/NetBridge/pull/1
-- Latest application commit `9a29198d53a7992838216f8482c016667f432603`. Use `git ls-remote origin refs/heads/feat/netbridge-foundation` for the current pushed branch SHA. Workspace `/workspace/NetBridge`.
+- Latest application commit `98f41e0f2e4aec147b82a8dc845e0e8b5b4c314e`. Use `git ls-remote origin refs/heads/feat/netbridge-foundation` for the current pushed branch SHA. Workspace `/workspace/NetBridge`.
 
 ## Hosted state
 
@@ -20,4 +20,10 @@ The independent local LiveKit lab exchanged audio between two Chromium sessions,
 
 The two new communications migrations are staged as pending after the eight hosted versions. No hosted changes were made. Real carrier activation, live purchases, server-enforced room removal, hosted WAN and reconnect measurements, and commercial billing remain open. ChatGPT owns hosted Vercel, Supabase and Auth infrastructure setup.
 
-Exact next action: run the linked staging dry run through the authorized hosted operator and review only the two new communication migrations. For development, rerun `npm run build && bash tests/browser/run-livekit.sh` on a browser that permits direct ICE, then measure loss and reconnect behavior across two authorized test devices. Keep wallet and live provider switches off.
+## VTpass Sandbox checkpoint
+
+The admin diagnostics page at `/admin/providers` uses the server-side sandbox-only adapter. Fixture tests verified MTN, Glo, Airtel and 9mobile catalogue normalization, method-specific authentication, fixed test recipient, durable single-dispatch claim, capped wallet and requery-only settlement. Disposable PostgreSQL tests passed for the new candidate migration. The previous hosted migration map is unchanged.
+
+Vercel deployment is triggered by the development branch. This cloud proxy denied VTpass documentation, the sandbox hostname and the Preview hostname with CONNECT HTTP 403. The four VTpass variables are reported configured in Vercel Preview only. Live catalogue and sandbox transaction evidence are pending. Writes default off and require the dedicated NetBridge Dev server binding and additional wallet switches and cap. No sandbox purchase was sent from this environment.
+
+Exact next action: open `/admin/providers` in the protected development Preview with an approved administrator session and verify the live catalogue. Review the staged migration plan against the dedicated hosted history before applying only pending approved migrations. Then follow [the VTpass acceptance runbook](VTPASS-SANDBOX.md) for one capped test and requery. Keep live purchases disabled.

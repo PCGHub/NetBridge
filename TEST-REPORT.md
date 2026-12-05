@@ -42,3 +42,11 @@ The protected preview smoke script passed against a loopback HTTPS fixture with 
 - Type checking and production build passed. The workspace suite passed 18 tests, plus 70 offline lab and six commercial model tests. npm audit reported zero known vulnerabilities.
 - Desktop and mobile Chromium fixtures passed for calling and operations. A loopback-only LiveKit server exchanged actual audio between two Chrome sessions, rejected unaccepted admission, exposed positive transport bytes, and verified cancellation and usage persistence through the fixture.
 - The managed cloud Chromium policy disallows direct peer ICE. The local fixture skipped only the direct loopback media assertion. The browser CI wrapper exercises the direct loopback and LiveKit room with synthetic microphones by default. There were no hosted carrier purchases or two-device measurements.
+
+## VTpass Sandbox
+
+Local validation passed with 23 workspace tests, 70 offline lab tests, six commercial tests, a production build and zero npm audit findings. Header selection, allowed destination, catalogue parsing, kobo precision, fixed test recipient, malformed responses, timeout and provider reconciliation were tested against fixtures. PostgreSQL exercised default-off gates, restricted RPC grants, duplicate claims, exact ledger values, cap enforcement, simulator exclusion, persisted requery cooldown and stale-result rejection.
+
+Desktop and mobile Chromium fixture runs exercised authentication, the dashboard, mock call activation, the protected provider diagnostics view and default-off purchases. The local LiveKit regression covered real two-browser lab audio, positive transport bytes, cancellation and usage persistence. The managed cloud Chromium policy blocks direct peer ICE, so the direct loopback test remains separate in CI.
+
+VTpass documentation, sandbox and Vercel Preview access returned cloud CONNECT HTTP 403. There are no direct hosted catalogue or VTpass transaction results in this report. No hosted database migration was applied during this phase.

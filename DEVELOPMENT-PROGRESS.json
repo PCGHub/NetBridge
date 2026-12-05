@@ -2,13 +2,13 @@
   "branch": "feat/netbridge-foundation",
   "baseline": "315589fa10b983a6d1693330b209da6a8a05a300",
   "pullRequest": "https://github.com/PCGHub/NetBridge/pull/1",
-  "checkpoint": "Integrated local communication lab, persistent call activation and operational accounting",
+  "checkpoint": "VTpass Sandbox integration verified with fixtures; hosted catalogue and acceptance pending",
   "phases": {
     "1": "in progress",
     "2": "fixture-verified account flows and administrator TOTP; hosted acceptance pending",
     "3": "locally verified incoming-call simulation reservations, expiry and release",
     "4": "locally verified browser probe and offline recovery",
-    "5": "mock-tested",
+    "5": "Server adapter, admin diagnostics and capped reservation/requery verified locally; actual sandbox and preview verification pending",
     "6": "locally verified persistent call activation and authenticated reachability; carrier bootstrap pending",
     "7": "local two-browser LiveKit verified; managed direct loopback ICE blocked",
     "8": "locally verified AAL2 operations and emergency shutdown",
@@ -41,7 +41,10 @@
     "Added protected preview smoke check with local HTTPS fixture validation",
     "Verified persistent call lifecycle and incoming-call simulated funding in PostgreSQL",
     "Verified local two-browser LiveKit audio, transport bytes, cancellation and usage recording",
-    "Verified admin operations and shutdown in PostgreSQL and browser fixture"
+    "Verified admin operations and shutdown in PostgreSQL and browser fixture",
+    "Verified VTpass method-specific headers, strict sandbox origin, catalogue fields and transaction handling",
+    "Verified atomic single-dispatch claim, default-off gates, cap and bounded reconciliation in local PostgreSQL",
+    "Repaired the homepage browser smoke assertion and passed local end-to-end LiveKit regression"
   ],
   "outstanding": [
     "Cloud operator access, linked read-only CLI plan, hosted SMTP, Auth, TOTP and approved SMS acceptance",
@@ -49,18 +52,20 @@
     "Operator sandbox, WebRTC laboratory and physical tests",
     "Commercial dashboards and independently approved preview",
     "Validate direct loopback media and bounded recovery with an ICE-capable browser",
-    "Operator review of two pending communication migrations and hosted cross-device validation"
+    "Operator review of two pending communication migrations and hosted cross-device validation",
+    "Verify actual VTpass catalogue in protected Vercel Preview and run one approved virtual acceptance after migration and secure service binding"
   ],
   "blockers": [
     "NetBridge Dev exists; cloud proxy CONNECT HTTP 403 and no Supabase credentials bound",
     "Vercel team and independent preview project access unverified",
     "VTpass and Airtel official documentation blocked by HTTP CONNECT 403",
     "No approved sandbox credentials or verified operator and physical trials",
-    "Managed cloud Chromium disallows direct peer ICE; separate local LiveKit test passed"
+    "Managed cloud Chromium disallows direct peer ICE; separate local LiveKit test passed",
+    "Cloud CONNECT HTTP 403 for VTpass docs, sandbox API and Preview hostname; credentials supplied in Vercel Preview only"
   ],
-  "latestVerifiedApplicationCommit": "9a29198d53a7992838216f8482c016667f432603",
-  "latestPushedApplicationCommit": "9a29198d53a7992838216f8482c016667f432603",
-  "nextAction": "Rerun direct loopback and recovery in an ICE-capable browser, then use authorized hosted operator to stage and review only the two pending communication migrations.",
+  "latestVerifiedApplicationCommit": "98f41e0f2e4aec147b82a8dc845e0e8b5b4c314e",
+  "latestPushedApplicationCommit": "98f41e0f2e4aec147b82a8dc845e0e8b5b4c314e",
+  "nextAction": "Sign into the protected Preview as an approved AAL2 administrator and verify /admin/providers. Apply only approved pending migrations, then run the capped acceptance and requery.",
   "latestPushedRolloutCommit": "26ab6aa",
   "hostedDevelopment": {
     "projectRef": "gtszgdefljhplzeikewa",
