@@ -4,10 +4,20 @@ cd "$(dirname "$0")/../.."
 db=$(docker run --rm -d --network none -e POSTGRES_HOST_AUTH_METHOD=trust postgres:17-bookworm -c listen_addresses='')
 trap 'docker stop "$db" >/dev/null' EXIT
 sql() { docker exec -i "$db" psql -X -U postgres -v ON_ERROR_STOP=1 "$@"; }
-for attempt in $(seq 1 30); do
-  if docker exec "$db" pg_isready -U postgres >/dev/null; then break; fi
+ready=false
+for attempt in $(seq 1 60); do
+  # The image starts a temporary PostgreSQL server while initializing the database.
+  if docker exec "$db" sh -c '[ "$(cat /proc/1/comm)" = postgres ] && pg_isready -U postgres' >/dev/null; then
+    ready=true
+    break
+  fi
+  if [[ $(docker inspect --format '{{.State.Running}}' "$db" 2>/dev/null) != true ]]; then break; fi
   sleep 1
 done
+if [[ $ready != true ]]; then
+  docker logs --tail 30 "$db" >&2 || true
+  exit 1
+fi
 sql <<'SQL'
 create role anon;
 create role authenticated;
@@ -16,7 +26,9 @@ create table auth.users (id uuid primary key, email_confirmed_at timestamptz def
 create function auth.uid() returns uuid language sql stable
 as $$ select nullif(current_setting('request.jwt.claim.sub', true), '')::uuid $$;
 SQL
+sql < supabase/checks/preflight.sql
 for migration in supabase/migrations/*.sql; do sql < "$migration"; done
+sql < supabase/checks/verify.sql
 sql < supabase/tests/simulation.sql
 
 # Hold the wallet lock in one database session while a different actor races it.
