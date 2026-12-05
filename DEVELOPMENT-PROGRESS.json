@@ -1,0 +1,15 @@
+{
+  "branch": "feat/netbridge-foundation",
+  "baseline": "315589fa10b983a6d1693330b209da6a8a05a300",
+  "pullRequest": "https://github.com/PCGHub/NetBridge/pull/1",
+  "checkpoint": "Prototype inventory and verified foundation baseline",
+  "phases": {
+    "1": "in progress", "2": "locally verified foundation; authentication pending", "3": "in progress",
+    "4": "in progress", "5": "mock prototype", "6": "prototype", "7": "prototype",
+    "8": "prototype", "9": "physical verification pending", "10": "prototype",
+    "11": "hosted verification pending", "12": "prototype"
+  },
+  "completed": ["Received and inspected all nine prototype archives", "Confirmed both baseline GitHub Actions jobs passed"],
+  "outstanding": ["Integrate compatible prototypes", "Verify simulation transactions and connectivity"],
+  "blockers": ["No verified dedicated hosted database, provider sandbox, operator agreement or physical test evidence"]
+}
