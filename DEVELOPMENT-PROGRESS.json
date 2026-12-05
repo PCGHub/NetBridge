@@ -2,16 +2,16 @@
   "branch": "feat/netbridge-foundation",
   "baseline": "315589fa10b983a6d1693330b209da6a8a05a300",
   "pullRequest": "https://github.com/PCGHub/NetBridge/pull/1",
-  "checkpoint": "Verified account reads, worker and preview readiness",
+  "checkpoint": "Authenticated simulation reservations and administrator TOTP verified with local fixtures",
   "phases": {
     "1": "in progress",
-    "2": "mock-tested authentication; hosted verification pending",
-    "3": "locally verified wallet, queue and worker; HTTP writes pending",
+    "2": "fixture-verified account flows and administrator TOTP; hosted acceptance pending",
+    "3": "locally verified reservation API, SQL enforcement and worker; hosted acceptance pending",
     "4": "locally verified browser probe and offline recovery",
     "5": "mock-tested",
     "6": "mock-tested decision planner",
     "7": "mock-tested audio policy",
-    "8": "locally verified SQL and worker isolation; additional controls pending",
+    "8": "locally verified PostgreSQL controls and fixture MFA; production security acceptance pending",
     "9": "physical verification pending",
     "10": "locally verified illustrative model",
     "11": "hosted verification pending",
@@ -25,11 +25,14 @@
     "Ran 70 offline JavaScript and six Python kit tests",
     "Verified fixture authentication and offline recovery at desktop and mobile viewports",
     "Verified isolated worker command and cross-account history",
-    "Passed progressive local HTTP probe load check at up to 30 concurrent requests"
+    "Passed progressive local HTTP probe load check at up to 30 concurrent requests",
+    "Connected authenticated reservations to existing PostgreSQL engine",
+    "Verified persistent per-account throttling, consent controls and audit rows",
+    "Verified administrator TOTP enrollment and step-up with browser fixtures"
   ],
   "outstanding": [
     "Dedicated hosted auth acceptance and phone ownership",
-    "Protected reservation API, administered policy and supervised worker",
+    "Hosted reservation and authentication acceptance, administered consent and policy, supervised worker",
     "Operator sandbox, WebRTC laboratory and physical tests",
     "Commercial dashboards and independently approved preview"
   ],
@@ -39,8 +42,7 @@
     "VTpass and Airtel official documentation blocked by HTTP CONNECT 403",
     "No approved sandbox credentials or verified operator and physical trials"
   ],
-  "previousPushedCommit": "11912b8",
-  "latestVerifiedApplicationCommit": "7c7f7c6ec86c1ea28ca9ec4e7e9ae686ff305e74",
-  "latestPushedApplicationCommit": "7c7f7c6ec86c1ea28ca9ec4e7e9ae686ff305e74",
-  "nextAction": "Verify independent Supabase email and session flows, then implement protected simulated reservations with consent, rate limiting and audit records."
+  "latestVerifiedApplicationCommit": "533194845fc0be3ad4724f35a520fc3e6e4eeb81",
+  "latestPushedApplicationCommit": "533194845fc0be3ad4724f35a520fc3e6e4eeb81",
+  "nextAction": "Use approved independent Supabase and SMTP to run AUTH-ACCEPTANCE.md, then verify the protected Vercel preview."
 }
