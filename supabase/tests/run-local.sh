@@ -22,6 +22,7 @@ fi
 sql <<'SQL'
 create role anon;
 create role authenticated;
+create role service_role;
 create schema auth;
 create table auth.users (id uuid primary key, email_confirmed_at timestamptz default now(), phone text, phone_confirmed_at timestamptz, raw_app_meta_data jsonb);
 create function auth.uid() returns uuid language sql stable
@@ -63,7 +64,7 @@ test "$(sql -Atc "select count(*) from netbridge.simulation_ledger where event =
 echo 'PostgreSQL simulation, RLS, shutdown, idempotency, retry and concurrent budget checks passed'
 
 # An older repeatable-read snapshot cannot bypass the wallet lock.
-sql -c 'truncate netbridge.simulation_ledger, netbridge.simulation_orders, netbridge.call_activations;'
+sql -c 'truncate netbridge.simulation_ledger, netbridge.simulation_orders, netbridge.call_activations, netbridge.vtpass_sandbox_attempts;'
 worker_log=$(mktemp)
 trap 'rm -f "$output" "$worker_log"; docker stop "$db" >/dev/null' EXIT
 sql >"$worker_log" 2>&1 <<'SQL' &
@@ -91,7 +92,7 @@ grep -q 40001 "$worker_log"
 test "$(sql -Atc "select count(*) from netbridge.simulation_ledger where event = 'reserve'")" = 1
 echo 'Stale repeatable-read snapshot rejected'
 
-sql -c "create role netbridge_worker_fixture login in role netbridge_simulation_worker; truncate netbridge.simulation_ledger, netbridge.simulation_orders, netbridge.call_activations;"
+sql -c "create role netbridge_worker_fixture login in role netbridge_simulation_worker; truncate netbridge.simulation_ledger, netbridge.simulation_orders, netbridge.call_activations, netbridge.vtpass_sandbox_attempts;"
 sql -c "select netbridge.reserve_simulation('00000000-0000-0000-0000-000000000001','worker-cli-key-001','sim-mtn-100','success');"
 docker exec -i -e PGHOST=/var/run/postgresql -e PGDATABASE=postgres -e PGUSER=netbridge_worker_fixture \
   -e NETBRIDGE_SIMULATION_WORKER_ENABLED=true "$db" bash -s -- --once < scripts/run-simulation-worker.sh
@@ -102,3 +103,5 @@ sql < supabase/tests/reservation-api.sql
 sql < supabase/tests/recipient-controls.sql
 
 sql < supabase/tests/communication.sql
+
+sql < supabase/tests/vtpass.sql

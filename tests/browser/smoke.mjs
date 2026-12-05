@@ -10,7 +10,8 @@ try {
     page.on('pageerror',e=>errors.push(e.message));
     await page.goto(base);
     await page.getByText('NetBridge reachable',{exact:true}).waitFor({timeout:10000});
-    assert.ok(await page.getByRole('button',{name:'Request sponsored data'}).isDisabled());
+    await page.getByText('Real financial writes and purchases are disabled.', {exact:false}).waitFor();
+    assert.equal(await page.getByRole('button',{name:/purchase|sponsored data/i}).count(),0);
     assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);
     await context.setOffline(true);
     await page.getByText('NetBridge reachability unverified',{exact:true}).waitFor({timeout:5000});
@@ -74,7 +75,7 @@ try {
     } else {
       console.log('Loopback media check skipped because ICE is unavailable in this browser runtime.');
     }
-    await page.goto(base+'/admin');
+    await page.goto(base+'/admin/providers');
     assert.equal(new URL(page.url()).pathname,'/dashboard');
     await page.getByRole('button',{name:'Sign out'}).click();
     await page.getByRole('heading',{name:'Account access'}).waitFor();
@@ -113,6 +114,12 @@ try {
     await page.getByRole('heading',{name:'Administration',exact:true}).waitFor();
     await page.reload();
     await page.getByRole('heading',{name:'Administration',exact:true}).waitFor();
+    await page.getByRole('link',{name:'VTpass Sandbox diagnostics'}).click();
+    await page.getByRole('heading',{name:'VTpass Sandbox diagnostics'}).waitFor();
+    await page.getByText('Sandbox configuration unavailable.',{exact:false}).waitFor();
+    await page.getByText('Acceptance writes disabled.',{exact:true}).waitFor();
+    assert.equal(await page.getByRole('button',{name:'Submit capped sandbox test'}).count(),0);
+    await page.getByRole('link',{name:'Administration',exact:true}).last().click();
     await page.getByRole('heading',{name:'Usage over the last 30 days'}).waitFor();
     await page.getByRole('button',{name:'Pause calls and disable simulation wallet'}).click();
     await page.getByText('Call activation, simulation wallet and reservation API disabled.').waitFor();
