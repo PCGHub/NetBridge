@@ -1,0 +1,1 @@
+import {NextResponse} from 'next/server';export async function GET(){return NextResponse.json({error:'UNAVAILABLE',message:'Transaction access requires verified authenticated ownership',simulation:true},{status:401})}

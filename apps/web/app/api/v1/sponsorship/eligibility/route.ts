@@ -1,0 +1,1 @@
+import {NextResponse} from 'next/server';export const dynamic='force-dynamic';export async function GET(){return NextResponse.json({eligible:false,verified:false,reason:'Authentication and recipient ownership verification not configured',simulation:true},{status:401,headers:{'Cache-Control':'no-store'}})}

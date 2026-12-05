@@ -1,0 +1,1 @@
+import {NextResponse} from 'next/server';export async function POST(){return NextResponse.json({error:'SPONSORSHIP_DISABLED',message:'No requests accepted until protected database and authentication implementation is verified.',simulation:true},{status:503})}

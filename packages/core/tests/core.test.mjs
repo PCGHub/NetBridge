@@ -1,0 +1,12 @@
+import test from 'node:test';import assert from 'node:assert/strict';
+import {assessConnectivity,authorizeReservation,canTransition,validateIdempotencyKey,validNigerianMsisdn,recommendedOpusBitrateKbps} from '../dist/index.js';
+test('offline cannot start call',()=>assert.equal(assessConnectivity({online:false,type:'cellular'}).canInitiateCall,false));
+test('wifi first when online',()=>assert.equal(assessConnectivity({online:true,type:'wifi',latencyMs:30}).mode,'wifi-first'));
+test('poor network selects low data',()=>assert.equal(assessConnectivity({online:true,type:'cellular',packetLossRatio:.1}).mode,'low-data'));
+test('invalid observations are rejected',()=>assert.throws(()=>assessConnectivity({online:true,type:'wifi',packetLossRatio:2})));
+test('budget ceiling blocks spending',()=>assert.equal(authorizeReservation(200,{availableKobo:1000,dailyRemainingKobo:100,monthlyRemainingKobo:1000,perUserRemainingKobo:1000,enabled:true}).authorized,false));
+test('disabled wallet blocks spending',()=>assert.equal(authorizeReservation(1,{availableKobo:100,dailyRemainingKobo:100,monthlyRemainingKobo:100,perUserRemainingKobo:100,enabled:false}).authorized,false));
+test('unknown cannot automatically return to submitted',()=>assert.equal(canTransition('unknown','submitted'),false));
+test('invalid idempotency rejected',()=>assert.equal(validateIdempotencyKey('123'),false));
+test('Nigerian number validation',()=>assert.equal(validNigerianMsisdn('+2348031234567'),true));
+test('offline Opus target zero',()=>assert.equal(recommendedOpusBitrateKbps('offline'),0));

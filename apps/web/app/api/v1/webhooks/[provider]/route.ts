@@ -1,0 +1,1 @@
+import {NextResponse} from 'next/server';export async function POST(){return NextResponse.json({error:'WEBHOOK_DISABLED',message:'No provider signature validation has been configured.'},{status:503})}

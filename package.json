@@ -1,0 +1,21 @@
+{
+  "name": "pcgh-netbridge",
+  "private": true,
+  "version": "0.1.0",
+  "packageManager": "npm@10.8.2",
+  "workspaces": [
+    "apps/*",
+    "packages/*"
+  ],
+  "scripts": {
+    "dev": "npm run build:packages && npm run dev -w @netbridge/web --",
+    "build": "npm run build:packages && npm run build -w @netbridge/web",
+    "typecheck": "npm run build:packages && npm run typecheck -w @netbridge/web",
+    "test": "npm run build:packages && node --test packages/*/tests/*.test.mjs",
+    "build:packages": "npm run build -w @netbridge/core && npm run build -w @netbridge/provider-sim",
+    "start": "npm run start -w @netbridge/web --"
+  },
+  "devDependencies": {
+    "typescript": "^5.7.3"
+  }
+}
