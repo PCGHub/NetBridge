@@ -4,7 +4,7 @@
 - Branch https://github.com/PCGHub/NetBridge/tree/feat/netbridge-foundation
 - Draft PR https://github.com/PCGHub/NetBridge/pull/1
 - Latest verified application commit: `533194845fc0be3ad4724f35a520fc3e6e4eeb81`.
-- Latest pushed branch commit at the time this file was written: `533194845fc0be3ad4724f35a520fc3e6e4eeb81`. The next commit updates only recovery metadata. Resolve the current pushed branch tip with `git ls-remote origin refs/heads/feat/netbridge-foundation`. The working directory is `/workspace/NetBridge`.
+- Latest verified rollout commit and pushed tip before this recovery update: `51dfb8a6a42e814330e5e9d506f8c3cc511a1605`. The next commit updates only recovery metadata. Resolve the current pushed branch tip with `git ls-remote origin refs/heads/feat/netbridge-foundation`. The working directory is `/workspace/NetBridge`.
 
 ## Current state
 
@@ -16,4 +16,8 @@ All six migrations passed against disposable PostgreSQL 17. The Next.js producti
 
 Run the full local checks in [DEPLOYMENT.md](DEPLOYMENT.md). See [TEST-REPORT.md](TEST-REPORT.md) for coverage and [OUTSTANDING.md](OUTSTANDING.md) for open work. Application changes are committed and pushed. Use `git show --stat 533194845fc0be3ad4724f35a520fc3e6e4eeb81` for exact paths and `git status --short --branch` to check the working tree.
 
-Next action: obtain access to an approved independent NetBridge Supabase project and preview SMTP, then execute [AUTH-ACCEPTANCE.md](AUTH-ACCEPTANCE.md) before enabling simulated writes in a protected preview. Vercel preview additionally needs NetBridge project access on the intended team and the Vercel GitHub App's repository access. No preview URL or deployment ID has been verified.
+NetBridge Dev now exists as the approved project at ref `gtszgdefljhplzeikewa`. The cloud proxy returned CONNECT HTTP 403 for the project endpoint, dashboard and Management API. No Supabase credential bindings were present. A draft proposes the three required HTTPS host grants and the project URL. Hosted migrations, catalog inspection, advisors, SMTP and hosted authentication and reservations remain pending.
+
+The six migration files are unchanged. The local PostgreSQL 17 catalog check recorded 21 RLS-enabled tables, 32 indexes, zero direct client policies, the expected RPC and worker grants, and both simulation switches off before fixture tests.
+
+Next action: review and apply the saved cloud network draft, obtain operator access to NetBridge Dev through the secured dashboard or CLI, and follow [SUPABASE-DEV-ROLLOUT.md](SUPABASE-DEV-ROLLOUT.md). Run the hosted preflight and ordered migration plan before changing Auth or enabling simulation. Vercel preview requires access to an independent NetBridge project and repository permission for the Vercel GitHub App. No preview URL or deployment ID is verified.

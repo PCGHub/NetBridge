@@ -2,7 +2,7 @@
   "branch": "feat/netbridge-foundation",
   "baseline": "315589fa10b983a6d1693330b209da6a8a05a300",
   "pullRequest": "https://github.com/PCGHub/NetBridge/pull/1",
-  "checkpoint": "Authenticated simulation reservations and administrator TOTP verified with local fixtures",
+  "checkpoint": "NetBridge Dev migration readiness and local catalog verified",
   "phases": {
     "1": "in progress",
     "2": "fixture-verified account flows and administrator TOTP; hosted acceptance pending",
@@ -28,7 +28,10 @@
     "Passed progressive local HTTP probe load check at up to 30 concurrent requests",
     "Connected authenticated reservations to existing PostgreSQL engine",
     "Verified persistent per-account throttling, consent controls and audit rows",
-    "Verified administrator TOTP enrollment and step-up with browser fixtures"
+    "Verified administrator TOTP enrollment and step-up with browser fixtures",
+    "Reviewed all six migration files for hosted prerequisites",
+    "Verified 21 RLS tables, 32 indexes and restricted grants in disposable PostgreSQL",
+    "Saved scoped Supabase HTTPS destinations in cloud draft"
   ],
   "outstanding": [
     "Dedicated hosted auth acceptance and phone ownership",
@@ -37,12 +40,20 @@
     "Commercial dashboards and independently approved preview"
   ],
   "blockers": [
-    "No verified dedicated hosted Supabase or SMTP",
+    "NetBridge Dev exists; cloud proxy CONNECT HTTP 403 and no Supabase credentials bound",
     "Vercel team and independent preview project access unverified",
     "VTpass and Airtel official documentation blocked by HTTP CONNECT 403",
     "No approved sandbox credentials or verified operator and physical trials"
   ],
   "latestVerifiedApplicationCommit": "533194845fc0be3ad4724f35a520fc3e6e4eeb81",
   "latestPushedApplicationCommit": "533194845fc0be3ad4724f35a520fc3e6e4eeb81",
-  "nextAction": "Use approved independent Supabase and SMTP to run AUTH-ACCEPTANCE.md, then verify the protected Vercel preview."
+  "nextAction": "Apply the saved cloud network settings, obtain approved NetBridge Dev operator access, and run SUPABASE-DEV-ROLLOUT.md.",
+  "latestPushedRolloutCommit": "51dfb8a6a42e814330e5e9d506f8c3cc511a1605",
+  "hostedDevelopment": {
+    "projectRef": "gtszgdefljhplzeikewa",
+    "migrationStatus": "Pending hosted access; all six migrations and catalog checks passed locally",
+    "advisorStatus": "Pending hosted operator access",
+    "authStatus": "Local fixtures verified; hosted SMTP and account acceptance pending",
+    "previewStatus": "Pending independent Vercel project access"
+  }
 }

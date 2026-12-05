@@ -19,3 +19,7 @@ The local HTTP smoke covered the simulation homepage, catalogue, connectivity st
 ## Pending external verification
 
 No real SMTP delivery, hosted Supabase acceptance, operator sandbox call, physical phone test, financial transaction or Vercel deployment occurred. Static workflow linting does not represent a separate full application lint suite. Use the draft pull request to verify the hosted run results for the exact commit.
+
+## NetBridge Dev rollout rehearsal
+
+The six migration files ran unchanged on disposable PostgreSQL 17. The read-only catalog query found 21 RLS-enabled tables, 32 indexes and zero direct client policies. The anonymous, authenticated and worker grants and both default-off simulation flags matched the expected settings. Existing SQL concurrency and reservation checks passed. Cloud CONNECT HTTP 403 and missing credential bindings prevented a hosted migration or Advisor run. See [the rollout](SUPABASE-DEV-ROLLOUT.md) for the hosted checks.
