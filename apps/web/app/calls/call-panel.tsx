@@ -131,6 +131,17 @@ export function CallPanel({ initial }: { initial: CallState }) {
     <ul>{state.calls.map(call => <li key={call.id}>
       {call.outgoing ? 'Outgoing' : 'Incoming'} · {call.state} · {call.recipient_reachable ? 'Recipient active' : 'Recipient reachability unverified'}
       {call.allocation_state && ' · Simulated allocation ' + call.allocation_state}
+      <section className="card" aria-label="Activation progress">
+        <h3>Connectivity activation progress</h3>
+        <ol>
+          <li>Invitation: {call.state}</li>
+          <li>Data need: not verified by hosted carrier evidence</li>
+          <li>Sponsored allocation: {call.allocation_state ?? 'No recorded simulated allocation'} (simulation only)</li>
+          <li>Recipient presence: {sync !== 'synced' ? 'Last known state — synchronization required' : call.recipient_reachable ? 'Active session reported by server' : 'Unverified'}</li>
+          <li>Audio admission: {sync === 'synced' && call.state === 'accepted' ? 'Eligible to request admission; server checks still required' : 'Not ready'}</li>
+        </ol>
+        <p className="small">Presence does not prove mobile-data balance or bundle delivery. No automatic purchase or connectivity activation is performed here.</p>
+      </section>
       {call.state === 'ringing' && !call.outgoing && <button disabled={busy || sync !== 'synced'} onClick={() => void change('accept', call.id)}>Accept</button>}
       {sync === 'synced' && call.state === 'accepted' && <Link href={'/audio-lab?call=' + call.id}>Open audio lab</Link>}
       {['ringing', 'accepted'].includes(call.state) && <button disabled={busy || sync !== 'synced'} onClick={() => void change('cancel', call.id)}>Cancel</button>}
