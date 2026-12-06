@@ -1,0 +1,75 @@
+# NetBridge validation
+
+## Local and fixture results
+
+| Command or check | Result |
+| --- | --- |
+| `npm ci --no-audit --no-fund` | Clean lockfile install on Node.js 24 |
+| `npm run typecheck`, `npm run build` | Workspace TypeScript and optimized Next.js build passed |
+| `npm test` | 16 tests passed |
+| `npm run test:labs` | 70 fixture and offline tests passed |
+| `python3 -B -m unittest discover -s labs/commercial` | Six commercial model tests passed |
+| `npm audit --audit-level=moderate` | Zero known vulnerabilities reported |
+| `actionlint`, `bash -n`, `git diff --check` | Workflow, shell syntax and whitespace checks passed |
+| `bash supabase/tests/run-local.sh` | Disposable PostgreSQL 17. SQL migrations, 21-table RLS, client isolation, self-only history, budget, idempotency, worker privilege, delayed/unknown outcomes, shutdown and stale-snapshot races checked. Authenticated reservations also exercised consent denial, cross-account idempotency separation, replay conflicts, durable throttling and audit rows. |
+| `bash tests/browser/run-local.sh` | Chromium 1365×900 and 390×844. Hydration, viewport overflow, probe, offline recovery, same-origin simulation reservation, malformed request rejection, fixture confirmation/login/reload/sign-out/recovery, forged admin metadata rejection and administrator TOTP enrollment and step-up. Mobile viewport emulation only. |
+
+The local HTTP smoke covered the simulation homepage, catalogue, connectivity status and probe, probe validation, account and eligibility access, transaction denial and disabled request, diagnostics and webhook routes. A loopback probe load check returned all 750 expected nonce responses at up to 30 concurrent requests. The observed p95s were 4 ms for 50 requests at concurrency 1, 35 ms for 200 at 10, and 98 ms for 500 at 30. This is an application probe measurement on one machine. It does not establish database, telephony, or production capacity.
+
+## Pending external verification
+
+No real SMTP delivery, hosted Supabase acceptance, operator sandbox call, physical phone test, financial transaction or Vercel deployment occurred. Static workflow linting does not represent a separate full application lint suite. Use the draft pull request to verify the hosted run results for the exact commit.
+
+## NetBridge Dev rollout rehearsal
+
+The six migration files ran unchanged on disposable PostgreSQL 17. The read-only catalog query found 21 RLS-enabled tables, 32 indexes and zero direct client policies. The anonymous, authenticated and worker grants and both default-off simulation flags matched the expected settings. Existing SQL concurrency and reservation checks passed. Cloud CONNECT HTTP 403 and missing credential bindings prevented a hosted migration or Advisor run. See [the rollout](SUPABASE-DEV-ROLLOUT.md) for the hosted checks.
+
+## Reported hosted baseline and local follow-ups
+
+The project owner reports all six baseline migrations applied unchanged through the Supabase integration in NetBridge Dev on PostgreSQL 17.12. Hosted verification returned 21 RLS-enabled tables, 32 indexes, zero direct client policies, restricted worker and RPC permissions, a zero-kobo disabled wallet, a disabled reservation API and no enabled live providers. The original validation above records an earlier access state.
+
+The two new migrations were rehearsed on disposable PostgreSQL 17. Local catalog inspection showed 45 indexes and no uncovered NetBridge foreign keys. A disposable event-trigger fixture still automatically enabled RLS after API execution grants were removed. The hosted timestamp copies were byte-compared with all six original SQL files. The locally verified account controls include phone sync from confirmed Auth data, number masking, consent grant and revocation, cross-account denial and the device-label cap. Desktop and mobile Chromium fixtures exercised the account forms. Hosted advisor refresh, SMTP, SMS, Auth and reservation acceptance remain pending.
+
+## Eight-migration hosted history reconciliation
+
+The PR rollout comment verifies both follow-ups applied unchanged in NetBridge Dev at versions `20261205163203` and `20261205163205`. The staging test byte-compares each mapped SQL source, checks that its original filename is absent from staging, and verifies the file count. Supabase CLI 2.75.0 matched all eight versions against a disposable PostgreSQL 17 history fixture over TLS. Its dry run reported the database up to date. With one temporary new migration added, the dry run listed only that file. The history remained unchanged and no NetBridge schema was created by either dry run. The linked hosted dry run is pending cloud access.
+
+The protected preview smoke script passed against a loopback HTTPS fixture with a test certificate and test bypass binding. Hosted Vercel, SMTP and Supabase Auth were not exercised.
+
+## Advanced communication tests
+
+- PostgreSQL verified participant isolation, idempotent invitations, simulated incoming sponsorship, recipient heartbeat and acceptance, cancellation and expiration, release of queued reservations, duplicate-safe usage accounting and AAL2 emergency shutdown.
+- Type checking and production build passed. The workspace suite passed 18 tests, plus 70 offline lab and six commercial model tests. npm audit reported zero known vulnerabilities.
+- Desktop and mobile Chromium fixtures passed for calling and operations. A loopback-only LiveKit server exchanged actual audio between two Chrome sessions, rejected unaccepted admission, exposed positive transport bytes, and verified cancellation and usage persistence through the fixture.
+- The managed cloud Chromium policy disallows direct peer ICE. The local fixture skipped only the direct loopback media assertion. The browser CI wrapper exercises the direct loopback and LiveKit room with synthetic microphones by default. There were no hosted carrier purchases or two-device measurements.
+
+## VTpass Sandbox
+
+Local validation passed with 23 workspace tests, 70 offline lab tests, six commercial tests, a production build and zero npm audit findings. Header selection, allowed destination, catalogue parsing, kobo precision, fixed test recipient, malformed responses, timeout and provider reconciliation were tested against fixtures. PostgreSQL exercised default-off gates, restricted RPC grants, duplicate claims, exact ledger values, cap enforcement, simulator exclusion, persisted requery cooldown and stale-result rejection.
+
+Desktop and mobile Chromium fixture runs exercised authentication, the dashboard, mock call activation, the protected provider diagnostics view and default-off purchases. The local LiveKit regression covered real two-browser lab audio, positive transport bytes, cancellation and usage persistence. The managed cloud Chromium policy blocks direct peer ICE, so the direct loopback test remains separate in CI.
+
+VTpass documentation, sandbox and Vercel Preview access returned cloud CONNECT HTTP 403. There are no direct hosted catalogue or VTpass transaction results in this report. No hosted database migration was applied during this phase.
+
+## VTpass Phase 5B
+
+All 24 workspace tests, TypeScript checks, production build, disposable PostgreSQL integration checks, desktop/mobile browser fixtures and local two-browser LiveKit regression passed. npm audit reported zero advisories. Database tests covered the designated administrator, AAL1 and missing consent denial, revocation, exact quote, a single claim after failed settlement, ordinary phone isolation and matching ledger release. Browser tests exercised consent UI with writes off. The loopback test remained separately gated by managed Chromium on this cloud machine.
+
+A disposable Supabase CLI dry run used 11 history rows, including locally constructed communication timestamps, and listed only the Phase 5B migration. The actual communication rows still need read-only export before a linked plan. No hosted migration, purchase, SMS or enablement change was made in this phase.
+
+## Phase 6 local automatic allocation
+
+The disposable PostgreSQL suite passed with the local-only Phase 6 migration. It verified fail-closed connectivity evidence and balances, compatible unrestricted quotes, quote freshness, ordinary recipient consent, wallet and per-user caps, duplicate events, concurrent invitations, expiry, and release when a reserved quote expires or consent is revoked. The worker captured one allocation in the parallel test competing for one bundle's budget. Hosted migration staging still includes each hosted source once and excludes all local-only migrations. Type checking, production build, workspace tests, 70 offline lab tests, six commercial model tests and the dependency audit passed locally.
+
+## Phase 7C audio recovery
+
+The disposable LiveKit SFU exchanged audio between independent Chromium sessions with synthetic microphones. Both clients recovered twice using the same accepted call ID. The test checked a single LiveKit playback element per client after recovery, denied unauthenticated and unaccepted admissions, denied an expired admission, and verified cancellation while offline, cleanup and usage recording.
+
+| Browser fixture | Caller recovery | Recipient recovery | Measured outgoing RTP payload | Inbound jitter | Observed loss |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Restore after browser offline | 2,069 ms | 2,061 ms | 13.9–14.9 kb/s | 1 ms | 0% |
+| Restore with Chromium throttling | 3,664 ms | 3,655 ms | 16.7–17.0 kb/s | 1 ms | 0% |
+
+The throttled run requested 150 ms latency and 12,000 B/s down and 8,000 B/s up. Chromium's packet-loss emulation did not register in sampled RTP counters. The recovery target was 10 kb/s and the measured RTP payload was higher. The recovery timer used the browser online event and movement in both audio RTP directions. ICE RTT was 1 ms in the sampled results. The unthrottled run met the 1–3 second target. The throttled run exceeded it. These local results do not establish hosted WAN recovery, audible intelligibility or codec performance on physical devices.
+
+The optimized build, TypeScript, 25 workspace tests, 70 lab tests, six commercial tests and disposable PostgreSQL concurrency suite passed. npm audit reported zero known vulnerabilities. The managed browser skipped the existing direct peer ICE smoke assertion, and the separate two-client LiveKit test ran.

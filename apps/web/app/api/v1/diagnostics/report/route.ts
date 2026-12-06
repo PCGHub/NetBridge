@@ -1,0 +1,1 @@
+import {NextResponse} from 'next/server';export async function POST(){return NextResponse.json({error:'NOT_CONFIGURED',message:'Diagnostic ingestion requires authentication, payload validation and rate limiting.'},{status:503})}

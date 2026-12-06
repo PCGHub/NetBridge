@@ -1,0 +1,12 @@
+# Phase 9 physical acceptance kit
+No live tests performed. Run `node --test acceptance.test.mjs`. The validator checks evidence fields only; a human must inspect original evidence. Never enter phone numbers, tokens or recordings without consent.
+## Prerequisites
+Integrated authenticated app, durable budget and provider reconciliation, verified provider sandbox, working two-device audio, explicit live purchase approval and capped budget. Keep live mode off until approved.
+## Procedure
+Use two consenting smartphones with active SIMs, mobile data enabled and Wi-Fi off. Record operator balance and airtime before and after via official carrier channels; verify no other bundle or fallback connection. Record device/OS/operator, UTC times, redacted provider references, network diagnostics and measured bytes. Use a 60-second two-way audio call as initial acceptance target (not a production SLA). Stop on unexpected charges, duplicate purchase, uncertain transaction or missing consent. Reconcile before retrying. Do not intentionally spend money for failure tests: inject failures in sandbox.
+## Cases
+Incoming: online caller, zero-data recipient; approved sponsorship, verified delivery, reachability, call. Outgoing: zero-data caller, online recipient; approved independent bootstrap required. Both zero: same bootstrap plus recipient delivery. Preallocated data and Wi-Fi are separate fallback cases, not proof of true zero-balance activation. Failure: sandbox rejection, no call admission, release reservation. Delay: reconcile original reference, no repeat. Duplicate: concurrent same key, one purchase. Recovery: interrupt connection and restore, verify audio and no duplicate allocation. Record carrier airtime/data deltas and any unrelated background traffic. Repeat across operators and devices before generalizing.
+## Evidence
+Use evidence-template.json per run. Store redacted screenshots/logs separately. All physical cases remain NOT RUN. Validator output EVIDENCE_FIELDS_COMPLETE is not a pass certificate.
+
+After the initial call succeeds, run a 10-minute two-way call using the same approved cap. Repeat across operators for the documented scenarios, including delayed delivery, delivered-but-unreachable, and interrupted connections. Use synthetic results for provider failures and cancellations until authorized physical trials are scheduled. Record official balance and airtime readings, delivery and reconnection timestamps, redacted references and measured transport bytes for each run. No test evidence is included.

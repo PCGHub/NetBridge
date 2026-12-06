@@ -1,0 +1,12 @@
+import {test} from 'node:test';import assert from 'node:assert/strict';import {classify,adapt,payloadMB,counterDelta} from './engine.mjs';
+const good={reachable:true,rttMs:100,loss:0,jitterMs:10};
+test('excellent',()=>assert.equal(classify(good),'excellent'));
+test('offline',()=>assert.equal(classify({reachable:false}),'offline'));
+test('loss',()=>assert.equal(classify({...good,loss:.1}),'poor'));
+test('jitter',()=>assert.equal(classify({...good,jitterMs:120}),'extreme'));
+test('invalid',()=>assert.throws(()=>classify({...good,loss:2})));
+test('immediate downgrade',()=>assert.equal(adapt({quality:'excellent'}, {...good,loss:.3}).bitrate,7));
+test('slow recovery',()=>{let s={quality:'poor',stable:0};for(let i=0;i<2;i++)s=adapt(s,good);assert.equal(s.quality,'poor');assert.equal(adapt(s,good).quality,'good')});
+test('payload',()=>assert.equal(payloadMB(7,600),1.05));
+test('counter reset',()=>assert.equal(counterDelta(100,5),null));
+test('counter delta',()=>assert.equal(counterDelta(100,150),50));

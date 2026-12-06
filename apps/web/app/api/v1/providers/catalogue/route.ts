@@ -1,0 +1,1 @@
+import {NextResponse} from 'next/server';import {SimulatedProvider} from '@netbridge/provider-sim';export async function GET(){return NextResponse.json({provider:'simulation',products:await new SimulatedProvider().catalogue(),realPrices:false},{headers:{'Cache-Control':'no-store'}})}

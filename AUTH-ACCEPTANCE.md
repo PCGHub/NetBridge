@@ -1,0 +1,17 @@
+# Independent Supabase acceptance
+
+Run against an approved NetBridge-only Supabase project and a protected preview. Use two disposable email accounts and one disposable administrator account. Configure the publishable key, exact deployed origin, email confirmation, allowed callback URL and approved SMTP using DEPLOYMENT.md. Set auth and SMTP rate limits before granting preview access. Keep the reservation flags off until authentication checks pass.
+
+| Scenario | Steps | Expected evidence |
+| --- | --- | --- |
+| Registration and verification | Register a unique inbox. Try dashboard and account API in a fresh browser before confirming. Open the confirmation email and follow the link. Retry the same link in a second browser. | Before verification, dashboard redirects and API denies access. Valid link opens the account dashboard. Reuse in a fresh browser cannot create a session. |
+| Session recovery | Sign in, reload, then open a new tab in the same browser. Expire the access token using the isolated test project's approved short-lived-token setup and reload again. | Same account persists and refresh succeeds. Session cookies are HTTP-only, Secure on HTTPS and SameSite=Lax. |
+| Password recovery and revocation | Sign in on two browser profiles. Request recovery, follow the emailed link, update password and sign in again. After the previous access token expires, revisit the second profile. | Old password fails, new password works, and the old profile cannot refresh its session. Existing access JWTs may remain valid until expiry. Record the configured expiry interval. |
+| Admin boundary | Sign in as an ordinary user with client-editable metadata containing an admin role. Open /admin and /admin/mfa. Repeat with a dedicated operator-set app_metadata.role admin at AAL1. | Client metadata grants no access. The operator-assigned admin is prompted for MFA and cannot enter the admin view at AAL1. |
+| TOTP enrollment and step-up | Enroll with a separate authenticator. Enter an incorrect code, then a current code. Verify admin access, sign out, sign in again and complete the existing-factor challenge. | Invalid code preserves AAL1. Enrollment and later step-up succeed at AAL2. Never record setup keys, codes or cookies. |
+| Simulation consent and isolation | After enablement per DEPLOYMENT.md, use one verified and opted-in eligible account and a second account without consent. Submit the same idempotency key from both profiles; then retry it from the first and change its product. Revoke or expire consent and try a fresh key. | Eligible actor receives a single synthetic reservation, same-input retry returns its original ID, changed input gets 409, and the other account and fresh revoked-consent request are denied. |
+| Rate limit and shutdown | Make nine valid-origin attempts within one UTC minute as one actor. Disable the database API switch. Rerun the API and try the authenticated RPC directly with the operator's approved test client. | The ninth attempt returns 429 with Retry-After. The database switch stops both HTTP and direct RPC reservations. No live provider is contacted. |
+
+Record date, test commit and deployment ID, browsers, pass/fail, response codes and redacted evidence. Remove fixture accounts and TOTP factors at the end. No hosted acceptance results are recorded yet.
+
+Use the [NetBridge Dev phone, consent and device checks](SUPABASE-DEV-ROLLOUT.md#phone-consent-devices-and-worker-acceptance) for the follow-up account controls. Keep SMS disabled until provider and charge approval are in place.

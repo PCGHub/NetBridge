@@ -1,0 +1,1 @@
+import {NextResponse} from 'next/server';export const dynamic='force-dynamic';export async function GET(){return NextResponse.json({mode:'simulation',connected:null,verified:false,message:'Server cannot infer the requesting device connectivity; use client-side measurements.'},{headers:{'Cache-Control':'no-store'}})}
