@@ -17,7 +17,7 @@ export default async function Admin({ searchParams }: { searchParams: Promise<{ 
   const { shutdown } = await searchParams;
   return <main>
     <h1>Administration</h1>
-    <nav><Link href="/admin/providers">VTpass Sandbox diagnostics</Link></nav>
+    <nav><Link href="/admin/providers">VTpass Sandbox diagnostics</Link> · <Link href="/admin/allocation">Intelligent allocation dashboard</Link></nav>
     {shutdown === 'failed' && <p role="alert">Could not confirm simulation shutdown.</p>}
     {shutdown === 'done' && <p role="status">Call activation, simulation wallet and reservation API disabled.</p>}
     {operations ? <>
