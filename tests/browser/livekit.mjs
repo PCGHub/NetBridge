@@ -1,8 +1,11 @@
 import { randomUUID } from 'node:crypto';
 import { callerId, recipientId, callRpc, sql } from './call-db.mjs';
 import assert from 'node:assert/strict';
+import { livekitControl, roomName } from '../../apps/web/lib/livekit-control.mjs';
+import { AccessToken } from 'livekit-server-sdk';
 import { chromium } from 'playwright-core';
 
+const livekit = livekitControl();
 const base = 'http://127.0.0.1:3401';
 const browser = await chromium.launch({
   executablePath: process.env.NETBRIDGE_CHROMIUM || '/usr/bin/chromium',
@@ -118,31 +121,94 @@ try {
   await Promise.all(network.map(session => session.send('Network.emulateNetworkConditions', {
     offline:false, latency:0, downloadThroughput:-1, uploadThroughput:-1, packetLoss:0,
   })));
-  await disconnect();
   const controlsContext = await browser.newContext({storageState:await caller.context().storageState()});
-  const controls=await controlsContext.newPage();
+  const controls = await controlsContext.newPage();
   await controls.goto(base+'/calls');
-  await controls.getByRole('button',{name:'Cancel',exact:true}).click();
-  await controls.getByText('Outgoing · cancelled',{exact:false}).waitFor();
-  await Promise.all(pages.map(page => page.context().setOffline(false)));
+  const priorRoom = roomName(record.id);
+  assert.equal((await livekit.service.listParticipants(priorRoom)).length, 2);
+  const sibling = 'fixture-unrelated-' + randomUUID();
+  await livekit.service.createRoom({name:sibling});
+  const outsider = '00000000-0000-4000-a000-000000000097';
+  await sql(`insert into auth.users(id,email) values ('${outsider}','outsider@example.test')`);
+  assert.equal(await sql(`set role authenticated; set request.jwt.claim.sub='${outsider}';
+    select public.netbridge_call_action('cancel','${record.id}');`), 'DENIED');
+  assert.equal((await livekit.service.listParticipants(priorRoom)).length, 2);
+
+  // Block Next server actions for attached clients so only the SFU can disconnect them.
+  const blockActions = page => page.route('**/audio-lab?*', route =>
+    route.request().method() === 'POST' ? route.abort() : route.continue());
+  await Promise.all(pages.map(blockActions));
+  const tokenFor = async (id, identity = callerId) => {
+    const token = new AccessToken(livekit.key,livekit.secret,{identity,ttl:60});
+    token.addGrant({roomJoin:true, room:roomName(id)});
+    return token.toJwt();
+  };
+  const previousToken = await tokenFor(record.id);
+  const cancelledAt = performance.now();
+  const cancel = controls.getByRole('button',{name:'Cancel',exact:true});
+  await cancel.waitFor();
+  const requested = controls.waitForRequest(request => request.method() === 'POST' && request.postData()?.includes(record.id));
+  const [, status] = await Promise.all([
+    cancel.click(), requested.then(() => callRpc(recipientId,'cancel',record.id)),
+  ]);
+  assert.equal(status, 'OK');
   for (const page of pages) {
-    await page.getByText('Invitation ended',{exact:true}).waitFor({timeout:22000});
-    await page.getByText('Room usage saved.',{exact:true}).waitFor();
+    await page.getByText('Invitation ended',{exact:true}).waitFor({timeout:15000});
     assert.equal(await roomAudio(page).count(), 0);
-    assert.ok(await page.getByRole('button',{name:'Join audio room'}).isDisabled());
   }
-  const expiredKey = randomUUID();
-  assert.equal(await callRpc(callerId,'invite',recipientId,expiredKey), 'OK');
-  assert.equal(await callRpc(recipientId,'presence'), 'OK');
-  const expired = (await callRpc(recipientId,'state')).calls.find(call => call.state === 'ringing');
-  assert.ok(expired);
-  assert.equal(await callRpc(recipientId,'accept',expired.id), 'OK');
-  await sql("update netbridge.call_activations set expires_at=clock_timestamp()-interval '1 second' where cancelled_at is null");
-  await caller.goto(base + '/audio-lab?call=' + expired.id);
-  await caller.getByRole('button',{name:'Join audio room'}).click();
-  await caller.getByText('Room admission, signaling, or microphone unavailable').waitFor();
-  assert.equal(await roomAudio(caller).count(), 0);
-  console.log('Local LiveKit verified restricted admission, two-way audio, positive transport bytes, cancellation and usage recording.');
+  console.log('Provider cancellation observed (ms)', Math.round(performance.now() - cancelledAt));
+  assert.equal(await sql("select count(*) from netbridge.audit_logs where action='call_activation:cancel' and target_id='" + record.id + "'"), '1');
+  assert.deepEqual(await livekit.service.listRooms([priorRoom]), []);
+  assert.equal((await livekit.service.listRooms([sibling])).length, 1);
+
+  // A still-valid join JWT cannot recreate a deleted room on this SFU.
+  const probe = await browser.newPage();
+  await probe.addScriptTag({path:'node_modules/livekit-client/dist/livekit-client.umd.js'});
+  const connectProbe = token => probe.evaluate(async ({endpoint, token}) => {
+    const room = new LivekitClient.Room();
+    try {
+      await room.connect(endpoint,token,{maxRetries:0,websocketTimeout:3000});
+      window.callProbe = room;
+      return true;
+    } catch {
+      await room.disconnect();
+      return false;
+    }
+  }, {endpoint:livekit.endpoint, token});
+  assert.equal(await connectProbe(previousToken), false);
+
+  const acceptFixture = async () => {
+    assert.equal(await callRpc(callerId,'invite',recipientId,randomUUID()), 'OK');
+    assert.equal(await callRpc(recipientId,'presence'), 'OK');
+    const call = (await callRpc(recipientId,'state')).calls.find(item => item.state === 'ringing');
+    assert.ok(call);
+    assert.equal(await callRpc(recipientId,'accept',call.id), 'OK');
+    await livekit.service.createRoom({name:roomName(call.id)});
+    return call.id;
+  };
+
+  for (const mode of ['expiry','shutdown']) {
+    const id = await acceptFixture();
+    const token = await tokenFor(id);
+    assert.equal(await connectProbe(token), true);
+    const terminalAt = performance.now();
+    if (mode === 'expiry') {
+      await sql(`update netbridge.call_activations set expires_at=clock_timestamp()-interval '1 second' where id='${id}'`);
+    } else {
+      const result = await sql(`set role authenticated; set request.jwt.claim.sub='${recipientId}';
+        set request.jwt.claims='{"aal":"aal2"}'; select public.netbridge_communication_operations(true);`);
+      assert.equal(JSON.parse(result).communicationsPaused, true);
+    }
+    await probe.waitForFunction(() => window.callProbe.state === 'disconnected', undefined, {timeout:15000});
+    console.log('Provider ' + mode + ' observed (ms)', Math.round(performance.now() - terminalAt));
+    if (mode === 'shutdown') await sql('update netbridge.simulation_wallet set communication_paused=false where singleton');
+    assert.equal(await connectProbe(token), false);
+    await controls.goto(base + '/audio-lab?call=' + id);
+    await controls.getByRole('button',{name:'Join audio room'}).click();
+    await controls.getByText('Room admission, signaling, or microphone unavailable').waitFor();
+  }
+  await livekit.service.deleteRoom(sibling);
+  console.log('Local LiveKit verified restricted admission, two-way audio, positive transport bytes, provider cancellation, expiry, shutdown and replay denial.');
 } finally {
   await browser.close();
 }

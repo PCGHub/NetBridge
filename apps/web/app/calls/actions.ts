@@ -1,5 +1,6 @@
 'use server';
 
+import { livekitControl, deleteCallRoom } from '../../lib/livekit-control.mjs';
 import { authClient } from '../../lib/auth';
 
 export async function callAction(action: string, target?: string, requestKey?: string) {
@@ -14,6 +15,12 @@ export async function callAction(action: string, target?: string, requestKey?: s
   const change = await auth.rpc('netbridge_call_action', {
     action, target: target || null, request_key: requestKey || null,
   });
+  if (action === 'cancel' && target && change.data === 'OK' && !change.error) {
+    const livekit = livekitControl();
+    if (livekit && !await deleteCallRoom(livekit.service, target.toLowerCase())) {
+      console.warn('Call cancelled; media removal awaits reconciliation.');
+    }
+  }
   const { data, error } = await auth.rpc('netbridge_call_state');
   return { status: change.error || error ? 'UNAVAILABLE' : String(change.data), data: error ? null : data };
 }

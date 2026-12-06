@@ -10,3 +10,6 @@ insert into netbridge.eligibility(user_id,enabled,daily_limit_kobo,monthly_limit
   select user_id,true,10000,10000 from netbridge.simulation_recipients;
 update netbridge.simulation_wallet set enabled=true,api_enabled=true,budget_kobo=10000,
   daily_cap_kobo=10000,monthly_cap_kobo=10000,cooldown_seconds=0 where singleton;
+create role call_cleanup_fixture login in role netbridge_call_cleanup;
+update auth.users set raw_app_meta_data = '{"role":"admin"}'
+  where id='00000000-0000-4000-a000-000000000002';

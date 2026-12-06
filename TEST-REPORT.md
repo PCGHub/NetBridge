@@ -90,3 +90,11 @@ The disposable browser suite used the Phase 6 SQL policy and ledger for the same
 Recovery samples showed 12.6–17.9 kb/s outgoing audio payload, 2–9 ms jitter, and zero observed loss. The local fixture does not establish carrier delivery, actual zero-data recovery, WAN performance, or intelligibility.
 
 The disposable PostgreSQL suite exercised stale evidence, unknown balance, revocation, expired quotes, duplicate invitations, cancellation and delayed or failed settlement. Type checking, production build, 25 workspace tests, 70 lab tests and six commercial model tests passed. npm audit reported zero known vulnerabilities.
+
+## Server-side call termination
+
+The pinned disposable LiveKit server was configured with room auto-creation disabled. Two authenticated browser clients were carrying audio before cancellation. The test blocked their app RPCs and exercised overlapping cancellation attempts. Both were disconnected by LiveKit in 442 ms, and the database recorded one cancellation audit event. A confirmed third account could not cancel the call, and cleanup left the unrelated room intact.
+
+The supervised cleanup worker disconnected a connected client 2,243 ms after expiry was injected and 2,007 ms after an AAL2 administrative shutdown was requested. Previously issued room-scoped tokens were rejected after deletion. A fresh token request was denied for expired and shut-down calls after communications were resumed. A failure-injection test verified that provider failure leaves removal pending, a later sweep retries, and a database error prevents deletion. SQL tests verified that the cleanup role cannot access call rows directly or execute the simulation worker.
+
+Local TypeScript, optimized build, 26 workspace tests, 70 lab tests, six commercial tests, PostgreSQL concurrency tests and the LiveKit browser wrapper passed. npm audit reported zero known vulnerabilities. Hosted SFU replay behavior, supervised worker deployment and deletion latency remain to be verified.

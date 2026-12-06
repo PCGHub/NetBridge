@@ -1,5 +1,6 @@
 'use server';
 
+import { livekitControl, roomName } from '../../lib/livekit-control.mjs';
 import { authClient } from '../../lib/auth';
 
 export async function recordAudioLab(id: string, durationMs: number, bytes: number) {
@@ -38,24 +39,30 @@ export async function checkAudioRoom(callId: string) {
 }
 
 export async function requestAudioRoom(callId: string) {
-  const endpoint = process.env.NETBRIDGE_LIVEKIT_URL;
-  const key = process.env.NETBRIDGE_LIVEKIT_API_KEY;
-  const secret = process.env.NETBRIDGE_LIVEKIT_API_SECRET;
-  if (!endpoint || !key || !secret) return { status: 'unavailable' } as const;
-  const url = new URL(endpoint);
-  if (url.username || url.password || url.search || url.hash || url.pathname !== '/' ||
-    (url.protocol !== 'wss:' && !(url.protocol === 'ws:' && ['localhost', '127.0.0.1', '[::1]'].includes(url.hostname)))) return { status: 'unavailable' } as const;
+  const livekit = livekitControl();
+  if (!livekit) return { status: 'unavailable' } as const;
+  const initial = await audioAdmission(callId);
+  if (initial.status !== 'accepted') return initial;
 
+  const room = roomName(callId.toLowerCase());
+  try {
+    await livekit.service.createRoom({ name: room, emptyTimeout: 60, departureTimeout: 20, maxParticipants: 2 });
+  } catch {
+    return { status: 'unavailable' } as const;
+  }
+  // A terminal transition can race room creation. Recheck before signing.
   const admission = await audioAdmission(callId);
-  if (admission.status !== 'accepted') return admission;
+  if (admission.status !== 'accepted') {
+    return admission;
+  }
 
   const { AccessToken, TrackSource } = await import('livekit-server-sdk');
   const ttl = Math.min(60, Math.floor((admission.expiresAt - Date.now()) / 1000));
   if (ttl < 1) return { status: 'ended' } as const;
-  const token = new AccessToken(key, secret, { identity: admission.identity, ttl });
+  const token = new AccessToken(livekit.key, livekit.secret, { identity: admission.identity, ttl });
   token.addGrant({
-    roomJoin: true, room: 'netbridge-' + callId, canSubscribe: true,
+    roomJoin: true, room, canSubscribe: true,
     canPublish: true, canPublishSources: [TrackSource.MICROPHONE], canPublishData: false,
   });
-  return { status: 'accepted', expiresAt: admission.expiresAt, endpoint: url.origin, token: await token.toJwt() } as const;
+  return { status: 'accepted', expiresAt: admission.expiresAt, endpoint: livekit.endpoint, token: await token.toJwt() } as const;
 }

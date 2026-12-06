@@ -129,3 +129,13 @@ begin
 end
 $$;
 select 'PASSED' as phase6_rejection_and_lifecycle;
+
+do $$
+begin
+  if has_function_privilege('authenticated','netbridge.terminal_call_rooms(uuid[])','EXECUTE')
+    or has_function_privilege('service_role','netbridge.terminal_call_rooms(uuid[])','EXECUTE')
+    or has_table_privilege('netbridge_call_cleanup','netbridge.call_activations','SELECT,UPDATE')
+    or has_function_privilege('netbridge_call_cleanup','netbridge.process_communication_queue()','EXECUTE')
+    then raise exception 'unexpected call cleanup privilege'; end if;
+end
+$$;
