@@ -55,12 +55,22 @@ export default async function ProviderDiagnostics({ searchParams }: { searchPara
     }
   }
 
-  const options = bundles.filter(bundle => bundle.code === consent.reviewedVariation && isApprovedAirtelQuote(bundle));
+  const eligibleAirtelQuotes = bundles.filter(isApprovedAirtelQuote);
+  const options = eligibleAirtelQuotes.filter(bundle => bundle.code === consent.reviewedVariation);
   return <main>
     <nav><Link href="/admin">Administration</Link></nav>
     <h1>VTpass Sandbox diagnostics</h1>
     <p>{message} Sandbox quotes and outcomes apply to testing only.</p>
     <p>Acceptance writes {writable ? 'available when the database cap is active' : 'disabled'}.</p>
+    <section className="card">
+      <h2>Read-only approved Airtel quote candidates</h2>
+      {eligibleAirtelQuotes.length > 0 ? <ul>{eligibleAirtelQuotes.map(bundle =>
+        <li key={bundle.service + ':' + bundle.code}>
+          {bundle.network} · {bundle.name} · {currency.format(bundle.priceKobo / 100)} · Variation code <code>{bundle.code}</code>
+        </li>,
+      )}</ul> : <p>No eligible fixed-price Airtel 25 MB quote at ₦49.99 is currently returned. Leave purchases disabled.</p>}
+      <p>Codes are read-only provider identifiers. Recording the reviewed code in the database and enabling any purchase requires a separate authorized acceptance step.</p>
+    </section>
     {result && <p role="status">{messages[result] ?? messages.denied}</p>}
     {unavailable.length > 0 && <p>Variation lookup unavailable for {unavailable.join(', ')}.</p>}
     {bundles.length > 0 && <ul>{bundles.map(bundle =>
