@@ -2,13 +2,13 @@
   "branch": "feat/netbridge-foundation",
   "baseline": "315589fa10b983a6d1693330b209da6a8a05a300",
   "pullRequest": "https://github.com/PCGHub/NetBridge/pull/1",
-  "checkpoint": "VTpass Sandbox integration verified with fixtures; hosted catalogue and acceptance pending",
+  "checkpoint": "Phase 5B isolated sandbox consent and single-attempt window verified locally",
   "phases": {
     "1": "in progress",
     "2": "fixture-verified account flows and administrator TOTP; hosted acceptance pending",
     "3": "locally verified incoming-call simulation reservations, expiry and release",
     "4": "locally verified browser probe and offline recovery",
-    "5": "Server adapter, admin diagnostics and capped reservation/requery verified locally; actual sandbox and preview verification pending",
+    "5": "Hosted catalogue passed per owner; Phase 5B consent and cap verified locally; hosted rollout and acceptance pending",
     "6": "locally verified persistent call activation and authenticated reachability; carrier bootstrap pending",
     "7": "local two-browser LiveKit verified; managed direct loopback ICE blocked",
     "8": "locally verified AAL2 operations and emergency shutdown",
@@ -44,7 +44,10 @@
     "Verified admin operations and shutdown in PostgreSQL and browser fixture",
     "Verified VTpass method-specific headers, strict sandbox origin, catalogue fields and transaction handling",
     "Verified atomic single-dispatch claim, default-off gates, cap and bounded reconciliation in local PostgreSQL",
-    "Repaired the homepage browser smoke assertion and passed local end-to-end LiveKit regression"
+    "Repaired the homepage browser smoke assertion and passed local end-to-end LiveKit regression",
+    "Verified isolated AAL2 consent enrollment and revocation without phone ownership records",
+    "Verified exact Airtel 25 MB quote guard, virtual budget and one attempt including after failure",
+    "Updated VTpass hosted timestamp and verified a safe eleven-row fixture dry run"
   ],
   "outstanding": [
     "Cloud operator access, linked read-only CLI plan, hosted SMTP, Auth, TOTP and approved SMS acceptance",
@@ -63,9 +66,9 @@
     "Managed cloud Chromium disallows direct peer ICE; separate local LiveKit test passed",
     "Cloud CONNECT HTTP 403 for VTpass docs, sandbox API and Preview hostname; credentials supplied in Vercel Preview only"
   ],
-  "latestVerifiedApplicationCommit": "98f41e0f2e4aec147b82a8dc845e0e8b5b4c314e",
-  "latestPushedApplicationCommit": "98f41e0f2e4aec147b82a8dc845e0e8b5b4c314e",
-  "nextAction": "Sign into the protected Preview as an approved AAL2 administrator and verify /admin/providers. Apply only approved pending migrations, then run the capped acceptance and requery.",
+  "latestVerifiedApplicationCommit": "01275eb674fcbecef9168b1283c5835a9a205575",
+  "latestPushedApplicationCommit": "01275eb674fcbecef9168b1283c5835a9a205575",
+  "nextAction": "Export the two actual hosted communication migration rows and review the isolated linked dry run. Apply only the approved Phase 5B migration and verify consent with all writes off.",
   "latestPushedRolloutCommit": "26ab6aa",
   "hostedDevelopment": {
     "projectRef": "gtszgdefljhplzeikewa",

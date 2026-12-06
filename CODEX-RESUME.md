@@ -3,7 +3,7 @@
 - Repository https://github.com/PCGHub/NetBridge
 - Branch https://github.com/PCGHub/NetBridge/tree/feat/netbridge-foundation
 - Draft PR https://github.com/PCGHub/NetBridge/pull/1
-- Latest application commit `98f41e0f2e4aec147b82a8dc845e0e8b5b4c314e`. Use `git ls-remote origin refs/heads/feat/netbridge-foundation` for the current pushed branch SHA. Workspace `/workspace/NetBridge`.
+- Latest application commit `01275eb674fcbecef9168b1283c5835a9a205575`. Use `git ls-remote origin refs/heads/feat/netbridge-foundation` for the current pushed branch SHA. Workspace `/workspace/NetBridge`.
 
 ## Hosted state
 
@@ -27,3 +27,11 @@ The admin diagnostics page at `/admin/providers` uses the server-side sandbox-on
 Vercel deployment is triggered by the development branch. This cloud proxy denied VTpass documentation, the sandbox hostname and the Preview hostname with CONNECT HTTP 403. The four VTpass variables are reported configured in Vercel Preview only. Live catalogue and sandbox transaction evidence are pending. Writes default off and require the dedicated NetBridge Dev server binding and additional wallet switches and cap. No sandbox purchase was sent from this environment.
 
 Exact next action: open `/admin/providers` in the protected development Preview with an approved administrator session and verify the live catalogue. Review the staged migration plan against the dedicated hosted history before applying only pending approved migrations. Then follow [the VTpass acceptance runbook](VTPASS-SANDBOX.md) for one capped test and requery. Keep live purchases disabled.
+
+## Phase 5B checkpoint
+
+The project owner reports four-network hosted catalogue success, the authorized administrator and Preview service binding configured, and 11 migrations applied. Phase 5B was implemented locally and pushed. Enrollment is isolated from SMS and verified phone records. It requires explicit consent and the designated AAL2 administrator. A single reviewed Airtel 25 MB quote at 4,999 kobo may consume one attempt from a maximum 5,000-kobo virtual window. The attempt stays consumed after failure or ledger release.
+
+The migration at `supabase/migrations/20261205231500_vtpass_isolated_recipient.sql` is pending review and has not been applied remotely. The VTpass history map includes hosted version `20261205231004`. The other two already-applied communication mappings must be exported from hosted history before staging. An eleven-row disposable CLI rehearsal listed only the new Phase 5B migration. Linked hosted history and HTTP preview checks remain blocked by cloud proxy CONNECT 403.
+
+Exact next action: obtain the two communication history rows using [the rollout](SUPABASE-DEV-ROLLOUT.md), rehearse the linked plan, then review and apply only Phase 5B through the approved operator. Verify consent enroll/revoke with writes off and record the exact Airtel quote code before separately approving any test.

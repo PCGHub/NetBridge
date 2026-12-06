@@ -50,3 +50,9 @@ Local validation passed with 23 workspace tests, 70 offline lab tests, six comme
 Desktop and mobile Chromium fixture runs exercised authentication, the dashboard, mock call activation, the protected provider diagnostics view and default-off purchases. The local LiveKit regression covered real two-browser lab audio, positive transport bytes, cancellation and usage persistence. The managed cloud Chromium policy blocks direct peer ICE, so the direct loopback test remains separate in CI.
 
 VTpass documentation, sandbox and Vercel Preview access returned cloud CONNECT HTTP 403. There are no direct hosted catalogue or VTpass transaction results in this report. No hosted database migration was applied during this phase.
+
+## VTpass Phase 5B
+
+All 24 workspace tests, TypeScript checks, production build, disposable PostgreSQL integration checks, desktop/mobile browser fixtures and local two-browser LiveKit regression passed. npm audit reported zero advisories. Database tests covered the designated administrator, AAL1 and missing consent denial, revocation, exact quote, a single claim after failed settlement, ordinary phone isolation and matching ledger release. Browser tests exercised consent UI with writes off. The loopback test remained separately gated by managed Chromium on this cloud machine.
+
+A disposable Supabase CLI dry run used 11 history rows, including locally constructed communication timestamps, and listed only the Phase 5B migration. The actual communication rows still need read-only export before a linked plan. No hosted migration, purchase, SMS or enablement change was made in this phase.
