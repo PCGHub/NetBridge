@@ -42,3 +42,25 @@ export function acceptanceGateway(actor: string) {
 export function purchasesEnabled() {
   return process.env.NETBRIDGE_SIMULATION_ONLY === 'true' && process.env.NETBRIDGE_ENABLE_VTPASS_SANDBOX_WRITES === 'true';
 }
+
+export interface SandboxConsent {
+  code: string;
+  recipient?: string;
+  reviewedVariation?: string | null;
+  active?: boolean;
+  consentedUntil?: string | null;
+  revokedAt?: string | null;
+  consumed?: boolean;
+}
+
+export async function sandboxConsent(action: 'review' | 'enroll' | 'revoke', acknowledgement = false): Promise<SandboxConsent> {
+  const auth = await authClient(true);
+  const identity = await auth?.auth.getUser();
+  const user = identity?.data.user;
+  if (!auth || !user?.email_confirmed_at || user.app_metadata.role !== 'admin'
+    || user.email?.toLowerCase() !== 'victor@pcgh.online') return { code: 'DENIED' };
+  const { data: assurance } = await auth.auth.mfa.getAuthenticatorAssuranceLevel();
+  if (assurance?.currentLevel !== 'aal2') return { code: 'DENIED' };
+  const { data, error } = await auth.rpc('netbridge_vtpass_consent', { action, acknowledgement });
+  return error || !data ? { code: 'UNAVAILABLE' } : data;
+}

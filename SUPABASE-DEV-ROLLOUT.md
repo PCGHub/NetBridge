@@ -10,15 +10,15 @@ For hosted work, grant access to NetBridge Dev to an operator who can run SQL, v
 
 ## Existing hosted migration history
 
-The [verified hosted rollout comment](https://github.com/PCGHub/NetBridge/pull/1#issuecomment-7441394789) records all eight migrations applied unchanged on PostgreSQL 17.12 in eu-west-1. The hosted catalog checks passed with 21 RLS tables, 45 indexes, zero direct client policies, an active RLS event trigger, and restricted RPC and worker grants. The wallet is at zero kobo, both simulation switches are off, and no live providers are enabled.
+NetBridge Dev has 11 reported applied migrations. The [PR history](https://github.com/PCGHub/NetBridge/pull/1) confirms VTpass source `20261205215000_vtpass_sandbox_acceptance` was applied unchanged as hosted version `20261205231004`. The previous 10 migrations must remain untouched.
 
-**Do not reapply any of the eight migrations or run a CLI push from the repository workdir.** The [migration map](supabase/hosted/netbridge-dev-migration-map.tsv) maps all eight source files to their actual hosted versions. The follow-ups use hosted versions `20261205163203` and `20261205163205`. Staging copies each mapped file once with its hosted version and retains original SQL bytes.
+**Do not replay applied migrations or run a CLI push from the repository workdir.** The checked-in [map](supabase/hosted/netbridge-dev-migration-map.tsv) records the nine known mappings. The two communication versions must come from the read-only hosted history query. Staging refuses to infer them from filenames or put them in the pending plan.
 
-1. Confirm the selected project and run [the read-only history check](supabase/checks/netbridge-dev-history.sql). Require all eight exact name/version matches, inspect recorded statements against the repository where available, and review any unexpected history rows.
-2. Run the staging script from the repository root and use the isolated workdir:
+1. Run [the history SQL](supabase/checks/netbridge-dev-history.sql) against NetBridge Dev. Confirm the nine recorded names and versions and export the final two communication rows into a headerless, tab-separated file.
+2. From the repository root stage into a fresh isolated directory:
 
    ```sh
-   stage="$(bash scripts/stage-netbridge-dev-migrations.sh)"
+   stage="$(bash scripts/stage-netbridge-dev-migrations.sh /secure/path/netbridge-communication-history.tsv)"
    cd "$stage"
    supabase init
    supabase link --project-ref gtszgdefljhplzeikewa
@@ -26,8 +26,7 @@ The [verified hosted rollout comment](https://github.com/PCGHub/NetBridge/pull/1
    supabase db push --linked --dry-run
    ```
 
-3. At this checkpoint the expected plan is empty. For future changes, only explicitly approved new migrations may appear. If any of the eight already-applied migrations appear, stop and compare history with the original SQL. The verified mapping requires no migration repair or replay.
-4. The rollout comment reports no remaining unindexed foreign keys. Review the four authenticated security-definer RPC findings against their fixed search paths, caller-identity checks and restricted grants. The 21 private RLS tables intentionally have no direct client policies. Preserve indexes needed by the simulation even when an unused-index notice appears on this unexercised database.
+3. The plan may list only the new, separately reviewed Phase 5B migration. If any of the 11 applied migrations appears, stop. Review history and the SQL with the operator, leaving the remote migration ledger intact.
 
 ## Auth, SMTP and application
 

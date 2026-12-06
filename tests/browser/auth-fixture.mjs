@@ -6,7 +6,7 @@ const user = {
   app_metadata: {}, user_metadata: { role: 'admin' },
   created_at: '2026-12-05T00:00:00Z',
 };
-const admin = { ...user, id:'00000000-0000-4000-a000-000000000002', email:'admin@example.test', app_metadata:{role:'admin'}, factors:[] };
+const admin = { ...user, id:'00000000-0000-4000-a000-000000000002', email:'victor@pcgh.online', app_metadata:{role:'admin'}, factors:[] };
 const factorId='00000000-0000-4000-a000-000000000003';
 function accessToken(account, aal) {
   return ['{"alg":"HS256","typ":"JWT"}', JSON.stringify({sub:account.id,aal,exp:Math.floor(Date.now()/1000)+3600}), 'fixture']
@@ -20,6 +20,7 @@ function sessionFor(account, access_token) {
 }
 const session=sessionFor(user,token);
 let confirmed = false;
+let sandboxConsentActive = false;
 const callId='00000000-0000-4000-a000-000000000028';
 let invitation=null;
 let walletEnabled=true;
@@ -74,6 +75,11 @@ http.createServer(async (request, response) => {
   }
   else if(path==='/rest/v1/rpc/netbridge_call_state' && (isAdmin || bearer==='Bearer '+token)) {
     data={address:isAdmin ? admin.id : user.id,calls:invitation?[{...invitation,outgoing:!isAdmin}]:[]};
+  }
+  else if(path==='/rest/v1/rpc/netbridge_vtpass_consent' && bearer==='Bearer '+adminStepUpToken) {
+    if (body.action==='enroll' && body.acknowledgement) sandboxConsentActive=true;
+    if (body.action==='revoke') sandboxConsentActive=false;
+    data={code:'OK',recipient:'08011111111',active:sandboxConsentActive,consumed:false};
   }
   else if(path==='/rest/v1/rpc/netbridge_record_audio_lab' && (isAdmin || bearer==='Bearer '+token)) {
     labBytes+=body.transport_bytes;

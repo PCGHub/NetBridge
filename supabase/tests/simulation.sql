@@ -5,7 +5,7 @@ begin
 end $$;
 
 select pg_temp.ensure(
-  (select count(*) = 25 and bool_and(rowsecurity) from pg_tables where schemaname = 'netbridge'),
+  (select count(*) = 26 and bool_and(rowsecurity) from pg_tables where schemaname = 'netbridge'),
   'RLS coverage'
 );
 select pg_temp.ensure(not has_function_privilege('authenticated',
@@ -110,5 +110,5 @@ set role netbridge_simulation_worker;
 select pg_temp.ensure((netbridge.process_simulation()).state = 'failed', 'worker cannot process queued failed scenario');
 reset role;
 
-truncate netbridge.simulation_ledger, netbridge.simulation_orders, netbridge.call_activations, netbridge.vtpass_sandbox_attempts;
+truncate netbridge.simulation_ledger, netbridge.simulation_orders, netbridge.call_activations, netbridge.vtpass_sandbox_attempts, netbridge.vtpass_acceptance_window;
 update netbridge.simulation_wallet set budget_kobo = 10000;

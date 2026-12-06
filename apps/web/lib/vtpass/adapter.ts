@@ -44,6 +44,11 @@ export function isService(value: string): value is Service {
   return Object.hasOwn(networks, value);
 }
 
+export function isApprovedAirtelQuote(bundle: Bundle) {
+  return bundle.service === 'airtel-data' && bundle.fixedPrice && bundle.priceKobo === 4999
+    && /^25\s*MB$/i.test(bundle.size ?? '') && validVariation(bundle.code);
+}
+
 export function validVariation(value: string) {
   return /^[A-Za-z0-9_-]{1,72}$/.test(value);
 }
@@ -134,8 +139,7 @@ export class VtpassSandbox {
   }
 
   async purchase(id: string, bundle: Bundle): Promise<Outcome> {
-    if (!/^\d{12}[a-f0-9]{32}$/.test(id) || !isService(bundle.service) || !validVariation(bundle.code)
-      || !bundle.fixedPrice || !Number.isSafeInteger(bundle.priceKobo) || bundle.priceKobo < 1) {
+    if (!/^\d{12}[a-f0-9]{32}$/.test(id) || !isApprovedAirtelQuote(bundle)) {
       throw new Error('INVALID_SANDBOX_ORDER');
     }
     try {

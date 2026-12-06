@@ -1,4 +1,4 @@
-truncate netbridge.simulation_ledger, netbridge.simulation_orders, netbridge.call_activations, netbridge.vtpass_sandbox_attempts;
+truncate netbridge.simulation_ledger, netbridge.simulation_orders, netbridge.call_activations, netbridge.vtpass_sandbox_attempts, netbridge.vtpass_acceptance_window;
 update netbridge.simulation_wallet set enabled = true, api_enabled = true, budget_kobo = 100000,
   daily_cap_kobo = 100000, monthly_cap_kobo = 100000, cooldown_seconds = 0;
 update auth.users set email_confirmed_at = now(),

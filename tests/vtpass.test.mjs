@@ -1,11 +1,11 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { VtpassSandbox, TEST_RECIPIENT, classify, kobo, normalizeBundle, reference } from '../apps/web/lib/vtpass/adapter.ts';
+import { VtpassSandbox, TEST_RECIPIENT, classify, isApprovedAirtelQuote, kobo, normalizeBundle, reference } from '../apps/web/lib/vtpass/adapter.ts';
 import { submitPurchase, verifyPurchase } from '../apps/web/lib/vtpass/acceptance.ts';
 
 const config = { baseUrl: 'https://sandbox.vtpass.com/api', apiKey: 'fixture-api', publicKey: 'fixture-public', secretKey: 'fixture-secret' };
 const ref = '202612061200' + 'a'.repeat(32);
-const bundle = normalizeBundle('mtn-data', { variation_code: 'mtn-100', name: '100 MB - 1 day', variation_amount: '100.00', fixedPrice: 'Yes' });
+const bundle = normalizeBundle('airtel-data', { variation_code: 'fixture-airtel-25', name: '25 MB - 1 day', variation_amount: '49.99', fixedPrice: 'Yes' });
 const body = (status, amount = '100.00', requestId = ref) => ({
   code: '000', requestId, content: { transactions: { status, amount } },
 });
@@ -51,17 +51,17 @@ test('purchase and requery use secret headers, a fixed test recipient and the sa
     if (url.endsWith('/pay')) {
       assert.equal(args.phone,TEST_RECIPIENT);
       assert.equal(args.billersCode,TEST_RECIPIENT);
-      assert.equal(args.amount,'100.00');
+      assert.equal(args.amount,'49.99');
       throw new Error('fixture timeout');
     }
     assert.ok(url.endsWith('/requery'));
     assert.deepEqual(Object.keys(args),['request_id']);
-    return Response.json(body('delivered'));
+    return Response.json(body('delivered','49.99'));
   });
   assert.match(reference(new Date('2026-12-05T23:30:00Z')), /^202612060030[a-f0-9]{32}$/);
   assert.equal(await provider.purchase(ref,bundle),'unknown');
   assert.equal(attempts,1);
-  assert.equal(await provider.requery(ref,10000),'delivered');
+  assert.equal(await provider.requery(ref,4999),'delivered');
   assert.equal(attempts,2);
 });
 
@@ -83,7 +83,7 @@ test('only a durable claim can pay; timeout or duplicate can only requery the or
       claimed=true;
       return {code:'CLAIMED',id:'order'};
     }
-    if (action==='claim_requery') return {code:'CLAIMED',reference:ref,priceKobo:10000,attemptNumber:1};
+    if (action==='claim_requery') return {code:'CLAIMED',reference:ref,priceKobo:4999,attemptNumber:1};
     records.push(args);
     return {code:'RECORDED'};
   };
@@ -91,7 +91,7 @@ test('only a durable claim can pay; timeout or duplicate can only requery the or
     purchase:async () => { purchaseCount++; throw new Error('fixture timeout'); },
     requery:async (id,amount) => {
       assert.equal(id,ref);
-      assert.equal(amount,10000);
+      assert.equal(amount,4999);
       return 'delivered';
     },
   };
@@ -103,4 +103,15 @@ test('only a durable claim can pay; timeout or duplicate can only requery the or
   assert.deepEqual(records.map(item=>[item.observed,item.attempt_number]),[['unknown',0],['delivered',1]]);
   assert.equal(await submitPurchase(async()=>({code:'DISABLED'}),provider,bundle,'off',ref),'DISABLED');
   assert.equal(purchaseCount,1);
+});
+
+test('approved quote accepts only the fixed Airtel 25 MB price, without sending changed quotes', async () => {
+  let posted = 0;
+  const provider = new VtpassSandbox(config, async () => { posted++; throw new Error('unexpected transport'); });
+  assert.equal(isApprovedAirtelQuote(bundle), true);
+  for (const changed of [{service:'mtn-data'}, {size:'50 MB'}, {priceKobo:5000}, {fixedPrice:false}]) {
+    assert.equal(isApprovedAirtelQuote({...bundle,...changed}), false);
+    await assert.rejects(provider.purchase(ref,{...bundle,...changed}), /INVALID_SANDBOX_ORDER/);
+  }
+  assert.equal(posted,0);
 });

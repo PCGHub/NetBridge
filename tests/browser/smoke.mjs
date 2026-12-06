@@ -89,7 +89,7 @@ try {
     await page.getByRole('heading',{name:'Update password'}).waitFor();
     await page.goto(base+'/account');
     const adminLogin=page.locator('form').filter({has:page.getByRole('heading',{name:'Sign in'})});
-    await adminLogin.getByLabel('Email').fill('admin@example.test');
+    await adminLogin.getByLabel('Email').fill('victor@pcgh.online');
     await adminLogin.getByLabel('Password').fill('fixture-password');
     await adminLogin.getByRole('button',{name:'Sign in'}).click();
     await page.getByRole('heading',{name:'Account dashboard'}).waitFor();
@@ -118,6 +118,12 @@ try {
     await page.getByRole('heading',{name:'VTpass Sandbox diagnostics'}).waitFor();
     await page.getByText('Sandbox configuration unavailable.',{exact:false}).waitFor();
     await page.getByText('Acceptance writes disabled.',{exact:true}).waitFor();
+    assert.equal(await page.getByRole('button',{name:'Submit capped sandbox test'}).count(),0);
+    await page.getByText('Fixed test recipient 08011111111.',{exact:false}).waitFor();
+    await page.getByRole('checkbox',{name:/I authorize one virtual/}).check();
+    await page.getByRole('button',{name:'Enroll sandbox consent'}).click();
+    await page.getByRole('button',{name:'Revoke sandbox consent'}).click();
+    await page.getByText('Purchase attempt unused · Consent inactive',{exact:true}).waitFor();
     assert.equal(await page.getByRole('button',{name:'Submit capped sandbox test'}).count(),0);
     await page.getByRole('link',{name:'Administration',exact:true}).last().click();
     await page.getByRole('heading',{name:'Usage over the last 30 days'}).waitFor();

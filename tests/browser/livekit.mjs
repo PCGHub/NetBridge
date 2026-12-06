@@ -14,7 +14,7 @@ try {
   await caller.getByRole('heading', { name: 'Account dashboard' }).waitFor();
   await recipient.goto(base + '/account');
   const login = recipient.locator('form').filter({ has: recipient.getByRole('heading', { name: 'Sign in' }) });
-  await login.getByLabel('Email').fill('admin@example.test');
+  await login.getByLabel('Email').fill('victor@pcgh.online');
   await login.getByLabel('Password').fill('fixture-password');
   await login.getByRole('button',{name:'Sign in'}).click();
   await recipient.getByRole('heading',{name:'Account dashboard'}).waitFor();

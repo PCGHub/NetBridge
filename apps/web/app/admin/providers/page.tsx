@@ -1,9 +1,9 @@
 import { randomUUID } from 'node:crypto';
 import Link from 'next/link';
 import { redirect } from 'next/navigation';
-import { sandboxAdmin, sandboxProvider, acceptanceGateway, purchasesEnabled } from '../../../lib/vtpass/server';
-import { buySandboxBundle, requerySandboxBundle } from './actions';
-import type { Bundle } from '../../../lib/vtpass/adapter';
+import { sandboxAdmin, sandboxConsent, sandboxProvider, acceptanceGateway, purchasesEnabled } from '../../../lib/vtpass/server';
+import { buySandboxBundle, changeSandboxConsent, requerySandboxBundle } from './actions';
+import { isApprovedAirtelQuote, type Bundle } from '../../../lib/vtpass/adapter';
 
 export const dynamic = 'force-dynamic';
 
@@ -15,6 +15,10 @@ const messages: Record<string, string> = {
   limit: 'The sandbox acceptance budget is exhausted.',
   requery_wait: 'Verification is still cooling down or has reached its limit.',
   settled: 'This sandbox transaction is already settled.',
+  consent_required: 'Explicit sandbox consent is required.',
+  consumed: 'The only purchase attempt for this window has been used.',
+  quote_changed: 'The Airtel quote does not match the reviewed ₦49.99 bundle.',
+  consent_updated: 'Sandbox consent updated.',
   denied: 'The request could not be completed.',
 };
 const currency = new Intl.NumberFormat('en-NG', { style: 'currency', currency: 'NGN' });
@@ -33,6 +37,7 @@ export default async function ProviderDiagnostics({ searchParams }: { searchPara
   const provider = sandboxProvider();
   const gateway = acceptanceGateway(actor);
   const writable = !!gateway && purchasesEnabled();
+  const consent = await sandboxConsent('review');
   const { result } = await searchParams;
   const history = await gateway?.('list');
   let message = 'Sandbox configuration unavailable.';
@@ -50,7 +55,7 @@ export default async function ProviderDiagnostics({ searchParams }: { searchPara
     }
   }
 
-  const options = bundles.filter(bundle => bundle.fixedPrice && bundle.priceKobo <= 100000);
+  const options = bundles.filter(bundle => bundle.code === consent.reviewedVariation && isApprovedAirtelQuote(bundle));
   return <main>
     <nav><Link href="/admin">Administration</Link></nav>
     <h1>VTpass Sandbox diagnostics</h1>
@@ -64,7 +69,25 @@ export default async function ProviderDiagnostics({ searchParams }: { searchPara
         {' · Size '}{bundle.size ?? 'unspecified'}{' · Validity '}{bundle.validity ?? 'unspecified'}
       </li>
     )}</ul>}
-    {writable && options.length > 0 && <form className="card" action={buySandboxBundle}>
+    <section className="card">
+      <h2>Sandbox recipient consent</h2>
+      {consent.code === 'OK' ? <>
+        <p>Fixed test recipient {consent.recipient}. Maximum virtual budget ₦50.00. One purchase attempt.</p>
+        <p>{consent.consumed ? 'Purchase attempt used' : 'Purchase attempt unused'} · {consent.active ? 'Consent active' : 'Consent inactive'}</p>
+        {consent.consentedUntil && <p>Consent expiry {consent.consentedUntil}</p>}
+        {consent.revokedAt && <p>Revoked {consent.revokedAt}</p>}
+        {!consent.consumed && <form action={changeSandboxConsent}>
+          <input type="hidden" name="action" value="enroll" />
+          <label><input type="checkbox" name="consent" value="yes" required /> I authorize one virtual VTpass Sandbox test for this fixed recipient.</label>
+          <button>Enroll sandbox consent</button>
+        </form>}
+        {consent.active && <form action={changeSandboxConsent}>
+          <input type="hidden" name="action" value="revoke" />
+          <button>Revoke sandbox consent</button>
+        </form>}
+      </> : <p>Sandbox consent is unavailable.</p>}
+    </section>
+    {writable && consent.active && !consent.consumed && options.length > 0 && <form className="card" action={buySandboxBundle}>
       <input type="hidden" name="requestId" value={randomUUID()} />
       <label>Fixed-price test bundle <select name="bundle" required>{options.map(bundle =>
         <option key={bundle.service + ':' + bundle.code} value={bundle.service + ':' + bundle.code}>

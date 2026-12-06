@@ -7,7 +7,8 @@ with expected(version, name) as (values
   ('20261205161843', '0005_simulation_worker_role'),
   ('20261205161844', '0006_authenticated_simulation_reservations'),
   ('20261205163203', '20261205162000_netbridge_advisor_hardening'),
-  ('20261205163205', '20261205162100_account_recipient_controls')
+  ('20261205163205', '20261205162100_account_recipient_controls'),
+  ('20261205231004', '20261205215000_vtpass_sandbox_acceptance')
 )
 select e.version, e.name, h.name as actual_name,
   coalesce(h.name = e.name, false) as exact_match,
@@ -18,4 +19,9 @@ order by e.version;
 
 select version, name
 from supabase_migrations.schema_migrations
+order by version;
+
+-- Export these exact two version/name rows as a headerless TSV for staging.
+select version, name from supabase_migrations.schema_migrations
+where name in ('20261205170000_call_activation', '20261205170100_communication_operations')
 order by version;

@@ -1,6 +1,26 @@
 #!/usr/bin/env bash
 set -euo pipefail
+if [[ $# -ne 1 || ! -f $1 ]]; then
+  printf 'Usage: %s <verified-hosted-communication-history.tsv>\n' "$0" >&2
+  exit 1
+fi
+communication_history=$(realpath "$1")
 cd "$(dirname "$0")/.."
+
+# These already-hosted source files require actual versions from hosted history.
+versions_found=0
+while IFS=$'\t' read -r version migration; do
+  if [[ ! $version =~ ^[0-9]{14}$ || ( $migration != 20261205170000_call_activation &&
+    $migration != 20261205170100_communication_operations ) ]]; then
+    printf 'Unexpected hosted communication history row\n' >&2
+    exit 1
+  fi
+  versions_found=$((versions_found + 1))
+done < "$communication_history"
+if [[ $versions_found -ne 2 ]]; then
+  printf 'Expected both hosted communication history rows\n' >&2
+  exit 1
+fi
 
 # Use a fresh CLI workdir with no previous link or cached project credentials.
 stage=$(mktemp -d)
@@ -31,7 +51,12 @@ while IFS=$'\t' read -r version migration; do
   fi
   stage_migration "$version" "supabase/migrations/$filename" "${version}_$filename"
   mapped_sources[$filename]=1
-done < supabase/hosted/netbridge-dev-migration-map.tsv
+done < <(cat supabase/hosted/netbridge-dev-migration-map.tsv "$communication_history")
+if [[ -z ${mapped_sources[20261205170000_call_activation.sql]+present} ||
+      -z ${mapped_sources[20261205170100_communication_operations.sql]+present} ]]; then
+  printf 'Both communication migrations must be mapped before staging\n' >&2
+  exit 1
+fi
 
 for migration in supabase/migrations/*.sql; do
   filename=${migration##*/}

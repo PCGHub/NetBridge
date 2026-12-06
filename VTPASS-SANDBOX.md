@@ -6,14 +6,14 @@ The admin-only `/admin/providers` view requires verified email and AAL2. The ada
 
 Sign in as an approved Preview administrator, complete MFA and open the diagnostics page. Record listing and per-network variation results with a timestamp. Supported IDs are MTN, Glo, Airtel and the 9mobile/Etisalat aliases. The catalogue displays the normalized provider price and available size and validity text. Missing fields stay unspecified. Prices are sandbox quotes. Do not log keys or raw provider bodies.
 
-## Capped acceptance writes
+## Phase 5B isolated acceptance window
 
-Keep `NETBRIDGE_ENABLE_VTPASS_SANDBOX_WRITES=false` during initial preview verification. After a reviewed migration rollout to independent NetBridge Dev and an approved test window:
+The designated administrator requires confirmed email, an operator-assigned admin role and a current AAL2 session. In `/admin/providers` they can explicitly enroll, review and revoke consent for the fixed VTpass test recipient `08011111111`. Consent lasts 24 hours and grants no ordinary phone ownership. Device and production recipient checks are unchanged.
 
-1. Add the dedicated project's server-only `NETBRIDGE_SUPABASE_SANDBOX_SECRET_KEY` from its secure secret store. The app pins that binding to the NetBridge Dev project URL. The RPC is callable by the server service role and checks the persisted administrator role; the app also checks AAL2.
-2. Confirm the existing wallet cap, actor eligibility and verified opt-in, and configure both simulation switches and the separate VTpass database switch/cap. A disabled or zero cap blocks dispatch. The VTpass lifetime cap cannot exceed 100,000 integer kobo (₦1,000 virtual). Keep the amount as low as the selected fixture requires. Set `NETBRIDGE_ENABLE_VTPASS_SANDBOX_WRITES=true` for the acceptance window only.
-3. In the protected admin page choose one fixed-price bundle and confirm use of the fixed VTpass test recipient `08011111111`. The app fetches the quote server-side and reserves the exact amount through the existing wallet, consent and ledger before allowing a single pay call. The UI accepts no phone number or client-supplied amount.
-4. Verify by requerying the original saved request after its cooldown. Delivery, price mismatches, failure and uncertain states require the matching original reference, and terminal ledger settlement requires requery. A timeout, malformed reply or failed status write leaves funds reserved. Requery is limited to eight claims with increasing delay. Review unresolved orders manually and avoid another pay call.
-5. Disable the environment switch and database switch immediately after the test. Emergency simulation shutdown also blocks new sandbox claims through the shared wallet. Record only redacted reference, state, virtual amount and observed ledger events.
+**Review before any hosted application:** [`20261205231500_vtpass_isolated_recipient.sql`](supabase/migrations/20261205231500_vtpass_isolated_recipient.sql). Keep purchase switches off. The new table starts with no enrollment, no approved variation and no claimed attempt. Earlier migrations must remain untouched. Follow [the hosted staging procedure](SUPABASE-DEV-ROLLOUT.md).
 
-The accepted provider response is sandbox evidence. It does not establish real carrier delivery. Review the [official VTpass documentation](https://vtpass.com/documentation/) and the test-recipient list before enabling the acceptance window.
+After separate approval and application, an authorized database operator should record the exact variation code observed in Preview for the Airtel 25 MB fixed-price quote at ₦49.99 in `netbridge.vtpass_acceptance_window.reviewed_variation`. The app fetches the quote again at submission. Any different code, provider, size, fixed-price status or amount is rejected. The database rejects a virtual sandbox cap above 5,000 kobo and the claim requires 4,999 kobo at the reviewed code.
+
+The shared reservation holds exactly 4,999 kobo and consumes the single global attempt before `/pay`. A retry, timeout, failed requery, confirmed failure, release, revocation or re-enrollment cannot renew the window. Only the original reference can be requeried through the bounded existing path. No automatic pay retry is allowed.
+
+After the migration, verify enrollment and revocation with writes off. Review the official test recipient and quote, then obtain separate approval before enabling any wallet flags or dispatch. No real SMS, carrier delivery or paid resource is needed.
