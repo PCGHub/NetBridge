@@ -14,6 +14,7 @@ export default async function CallsPage() {
     <Link href="/dashboard">Account dashboard</Link>
     <h1>Simulated call activation</h1>
     <p>Invitations use an authenticated internet session. An active recipient session is required for acceptance.</p>
+    <p>Automatic data allocation is a local simulation. Missing reachability alone never proves that a recipient has run out of data.</p>
     {error || !data ? <p>Call activation is unavailable.</p> : <CallPanel initial={data} />}
   </main>;
 }

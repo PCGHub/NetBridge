@@ -42,6 +42,7 @@ execute function public.rls_auto_enable();
 SQL
 sql < supabase/checks/preflight.sql
 for migration in supabase/migrations/*.sql; do sql < "$migration"; done
+for migration in supabase/local-migrations/*.sql; do sql < "$migration"; done
 sql < supabase/checks/verify.sql
 sql < supabase/checks/advisor-hardening.sql
 sql -c 'create table public.rls_trigger_probe (id integer);'
@@ -105,3 +106,37 @@ sql < supabase/tests/recipient-controls.sql
 sql < supabase/tests/communication.sql
 
 sql < supabase/tests/vtpass.sql
+
+sql < supabase/tests/phase6.sql
+
+sql <<'SQL'
+truncate netbridge.simulation_ledger, netbridge.simulation_orders, netbridge.call_activations,
+  netbridge.vtpass_sandbox_attempts, netbridge.vtpass_acceptance_window;
+update netbridge.simulation_wallet set budget_kobo=10000;
+insert into netbridge.simulated_data_quotes(product_id,carrier,coverage,amount_kobo,expires_at)
+  values ('sim-glo-100','GLO','unrestricted',10000,clock_timestamp()+interval '5 minutes');
+insert into netbridge.simulated_data_observations
+  select id,'GLO','data_unavailable',0,clock_timestamp() from auth.users
+    where id in ('00000000-0000-0000-0000-000000000002','00000000-0000-0000-0000-000000000003')
+  on conflict (user_id) do update set carrier=excluded.carrier, connectivity=excluded.connectivity,
+    balance_mb=excluded.balance_mb, observed_at=excluded.observed_at;
+SQL
+phase6_invite() {
+  sql -Atc "set role authenticated; set request.jwt.claim.sub = '00000000-0000-0000-0000-000000000001'; select public.netbridge_call_action('invite','$1','$2');"
+}
+phase6_invite 00000000-0000-0000-0000-000000000002 00000000-0000-0000-0000-000000000061 >"$output" &
+phase6_first=$!
+phase6_invite 00000000-0000-0000-0000-000000000002 00000000-0000-0000-0000-000000000061 >"$worker_log" &
+phase6_duplicate=$!
+phase6_invite 00000000-0000-0000-0000-000000000003 00000000-0000-0000-0000-000000000062 | grep -qx OK
+wait "$phase6_first"
+wait "$phase6_duplicate"
+grep -qx OK "$output"
+grep -qx OK "$worker_log"
+test "$(sql -Atc 'select count(*) from netbridge.call_activations')" = 2
+test "$(sql -Atc "select count(*) from netbridge.simulation_ledger where event='reserve' and amount_kobo=10000")" = 1
+test "$(sql -Atc 'select count(*) from netbridge.simulation_orders')" = 1
+docker exec -i -e PGHOST=/var/run/postgresql -e PGDATABASE=postgres -e PGUSER=netbridge_worker_fixture \
+  -e NETBRIDGE_SIMULATION_WORKER_ENABLED=true "$db" bash -s -- --once < scripts/run-simulation-worker.sh
+test "$(sql -Atc "select count(*) from netbridge.simulation_ledger where event='capture' and amount_kobo=10000")" = 1
+echo 'Phase 6 concurrent invitations, duplicate delivery and budget verified'

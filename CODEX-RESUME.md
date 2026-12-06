@@ -35,3 +35,9 @@ The project owner reports four-network hosted catalogue success, the authorized 
 The migration at `supabase/migrations/20261205231500_vtpass_isolated_recipient.sql` is pending review and has not been applied remotely. The VTpass history map includes hosted version `20261205231004`. The other two already-applied communication mappings must be exported from hosted history before staging. An eleven-row disposable CLI rehearsal listed only the new Phase 5B migration. Linked hosted history and HTTP preview checks remain blocked by cloud proxy CONNECT 403.
 
 Exact next action: obtain the two communication history rows using [the rollout](SUPABASE-DEV-ROLLOUT.md), rehearse the linked plan, then review and apply only Phase 5B through the approved operator. Verify consent enroll/revoke with writes off and record the exact Airtel quote code before separately approving any test.
+
+## Phase 6 local automatic allocation
+
+[Issue #2](https://github.com/PCGHub/NetBridge/issues/2) is implemented in the disposable database suite. The candidate SQL lives in `supabase/local-migrations` and is excluded from hosted staging. The simulation requires fresh explicit need, a known zero balance and a compatible unrestricted quote. Existing wallet, recipient, consent and ledger checks remain authoritative. The worker releases a reservation when evidence, quote or consent ceases to qualify. See [the simulation runbook](PHASE6-SIMULATION.md).
+
+Next action: keep the hosted wallet, sponsorship API and provider switches off. Use the local fixture suite for Phase 6. Hosted Phase 5B authorization remains a separate task and has not been bypassed.

@@ -2,14 +2,14 @@
   "branch": "feat/netbridge-foundation",
   "baseline": "315589fa10b983a6d1693330b209da6a8a05a300",
   "pullRequest": "https://github.com/PCGHub/NetBridge/pull/1",
-  "checkpoint": "Phase 5B isolated sandbox consent and single-attempt window verified locally",
+  "checkpoint": "Phase 6 automatic allocation verified in disposable PostgreSQL",
   "phases": {
     "1": "in progress",
     "2": "fixture-verified account flows and administrator TOTP; hosted acceptance pending",
     "3": "locally verified incoming-call simulation reservations, expiry and release",
     "4": "locally verified browser probe and offline recovery",
     "5": "Hosted catalogue passed per owner; Phase 5B consent and cap verified locally; hosted rollout and acceptance pending",
-    "6": "locally verified persistent call activation and authenticated reachability; carrier bootstrap pending",
+    "6": "Local deterministic simulated allocation verified; hosted activation out of scope",
     "7": "local two-browser LiveKit verified; managed direct loopback ICE blocked",
     "8": "locally verified AAL2 operations and emergency shutdown",
     "9": "physical verification pending",
@@ -47,7 +47,10 @@
     "Repaired the homepage browser smoke assertion and passed local end-to-end LiveKit regression",
     "Verified isolated AAL2 consent enrollment and revocation without phone ownership records",
     "Verified exact Airtel 25 MB quote guard, virtual budget and one attempt including after failure",
-    "Updated VTpass hosted timestamp and verified a safe eleven-row fixture dry run"
+    "Updated VTpass hosted timestamp and verified a safe eleven-row fixture dry run",
+    "Phase 6 explicit need and compatible synthetic catalogue",
+    "Phase 6 reused atomic reservations and worker settlement with revalidation",
+    "Phase 6 local tests for stale/restricted quotes, revoked consent, caps, duplicate events and concurrency"
   ],
   "outstanding": [
     "Cloud operator access, linked read-only CLI plan, hosted SMTP, Auth, TOTP and approved SMS acceptance",
@@ -68,7 +71,7 @@
   ],
   "latestVerifiedApplicationCommit": "01275eb674fcbecef9168b1283c5835a9a205575",
   "latestPushedApplicationCommit": "01275eb674fcbecef9168b1283c5835a9a205575",
-  "nextAction": "Export the two actual hosted communication migration rows and review the isolated linked dry run. Apply only the approved Phase 5B migration and verify consent with all writes off.",
+  "nextAction": "Use disposable fixtures for Phase 6; keep hosted switches off and leave the Phase 5B authorization task separate.",
   "latestPushedRolloutCommit": "26ab6aa",
   "hostedDevelopment": {
     "projectRef": "gtszgdefljhplzeikewa",

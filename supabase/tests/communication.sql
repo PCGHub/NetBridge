@@ -6,6 +6,11 @@ update auth.users set email_confirmed_at = now(),
 update netbridge.simulation_recipients set revoked_at = null, consent_until = now() + interval '1 day';
 update netbridge.eligibility set daily_limit_kobo = 50000, monthly_limit_kobo = 50000;
 
+insert into netbridge.simulated_data_quotes(product_id,carrier,coverage,amount_kobo,expires_at)
+values ('sim-mtn-100','MTN','unrestricted',10000,clock_timestamp() + interval '5 minutes');
+insert into netbridge.simulated_data_observations values
+('00000000-0000-0000-0000-000000000002','MTN','data_unavailable',0,clock_timestamp());
+
 set role authenticated;
 set request.jwt.claim.sub = '00000000-0000-0000-0000-000000000001';
 do $$

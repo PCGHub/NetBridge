@@ -49,6 +49,7 @@ try {
     assert.deepEqual(await reservation.json(),{simulation:true,id:'fixture-order',productId:'sim-mtn-100',state:'reserved',amountKobo:10000});
     assert.ok((await context.cookies()).some(cookie=>cookie.name.startsWith('sb-') && cookie.httpOnly));
     await page.goto(base+'/calls');
+    await page.getByText('Missing reachability alone never proves', {exact:false}).waitFor();
     await page.getByLabel('Recipient call address').fill('00000000-0000-4000-a000-000000000002');
     await page.getByRole('button',{name:'Send simulated invitation'}).click();
     await page.getByText('Outgoing · ringing', {exact:false}).waitFor();
