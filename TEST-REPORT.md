@@ -73,3 +73,20 @@ The disposable LiveKit SFU exchanged audio between independent Chromium sessions
 The throttled run requested 150 ms latency and 12,000 B/s down and 8,000 B/s up. Chromium's packet-loss emulation did not register in sampled RTP counters. The recovery target was 10 kb/s and the measured RTP payload was higher. The recovery timer used the browser online event and movement in both audio RTP directions. ICE RTT was 1 ms in the sampled results. The unthrottled run met the 1–3 second target. The throttled run exceeded it. These local results do not establish hosted WAN recovery, audible intelligibility or codec performance on physical devices.
 
 The optimized build, TypeScript, 25 workspace tests, 70 lab tests, six commercial tests and disposable PostgreSQL concurrency suite passed. npm audit reported zero known vulnerabilities. The managed browser skipped the existing direct peer ICE smoke assertion, and the separate two-client LiveKit test ran.
+
+## Phase 8B activation and recovery integration
+
+The disposable browser suite used the Phase 6 SQL policy and ledger for the same invitation later admitted to the Phase 7 LiveKit room. A duplicate request key created only one invitation. One simulated 10,000-kobo reserve and one matching capture occurred while the recipient was offline. The captured allocation did not create presence, permit acceptance, or grant an audio token. Playwright restored the recipient connection separately. The recipient then established authenticated presence and accepted, and both browser clients exchanged audio.
+
+| Measured fixture milestone | Elapsed |
+| --- | ---: |
+| Start invite interaction to reserved state in the caller UI | 1,697 ms |
+| Disposable worker tick to simulated settlement completion | 121 ms |
+| Start injected connectivity restoration to authenticated presence in the recipient UI | 1,160 ms |
+| Start accept interaction through both clients showing positive transport bytes | 5,948 ms |
+| Bidirectional audio recovery, unthrottled | 1,808–1,855 ms |
+| Bidirectional audio recovery, browser throttling | 3,287–3,586 ms |
+
+Recovery samples showed 12.6–17.9 kb/s outgoing audio payload, 2–9 ms jitter, and zero observed loss. The local fixture does not establish carrier delivery, actual zero-data recovery, WAN performance, or intelligibility.
+
+The disposable PostgreSQL suite exercised stale evidence, unknown balance, revocation, expired quotes, duplicate invitations, cancellation and delayed or failed settlement. Type checking, production build, 25 workspace tests, 70 lab tests and six commercial model tests passed. npm audit reported zero known vulnerabilities.

@@ -16,6 +16,7 @@ declare
   invitation uuid;
   quote_id uuid;
   allocation uuid;
+  outcome text;
   evaluated_at timestamptz := clock_timestamp();
 begin
   if has_function_privilege('authenticated','netbridge.allocate_simulated_call_data(uuid)','EXECUTE')
@@ -89,6 +90,42 @@ begin
     or not exists (select from netbridge.simulation_ledger where order_id=allocation and event='release' and amount_kobo=10000)
     then raise exception 'revocation after reservation did not release'; end if;
   update netbridge.simulation_recipients set revoked_at=null where user_id=recipient;
+
+  -- Drive the existing simulated worker modes on actual invitation allocations.
+  -- The scenario change is a disposable owner-only fixture, outside the application API.
+  perform set_config('request.jwt.claim.sub', caller::text, true);
+  foreach outcome in array array['delay','failure','cancel'] loop
+    update netbridge.simulated_data_observations set observed_at=clock_timestamp();
+    insert into netbridge.call_activations(caller_id,recipient_id,request_key)
+      values(caller,recipient,gen_random_uuid()) returning id into invitation;
+    if netbridge.allocate_simulated_call_data(invitation) <> 'RESERVED' then raise exception 'missing % reservation', outcome; end if;
+    select order_id into allocation from netbridge.call_activations where id=invitation;
+    if outcome = 'cancel' then
+      if public.netbridge_call_action('cancel',invitation) <> 'OK' then raise exception 'cancellation denied'; end if;
+    else
+      update netbridge.simulation_orders set scenario=case when outcome = 'delay' then 'delay' else 'failure' end
+        where id=allocation;
+    end if;
+    perform netbridge.process_communication_queue();
+    if outcome = 'delay' then
+      perform netbridge.process_communication_queue();
+      if (select state from netbridge.simulation_orders where id=allocation) is distinct from 'pending'
+        or (select count(*) from netbridge.simulation_ledger where order_id=allocation) <> 1
+        then raise exception 'delayed settlement completed early'; end if;
+      update netbridge.simulation_orders set ready_at=clock_timestamp() where id=allocation;
+      perform netbridge.process_communication_queue();
+      if (select state from netbridge.simulation_orders where id=allocation) is distinct from 'delivered'
+        or not exists (select from netbridge.simulation_ledger where order_id=allocation and event='capture')
+        then raise exception 'delayed settlement did not capture'; end if;
+    elsif (select state from netbridge.simulation_orders where id=allocation) is distinct from 'failed'
+      or not exists (select from netbridge.simulation_ledger where order_id=allocation and event='release')
+      then raise exception '% did not release', outcome;
+    end if;
+    if exists (select from netbridge.call_presence where user_id=recipient)
+      or exists (select from netbridge.call_activations where id=invitation and accepted_at is not null)
+      then raise exception '% created presence or admission', outcome; end if;
+  end loop;
+
 end
 $$;
 select 'PASSED' as phase6_rejection_and_lifecycle;

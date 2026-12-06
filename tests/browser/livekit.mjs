@@ -1,3 +1,5 @@
+import { randomUUID } from 'node:crypto';
+import { callerId, recipientId, callRpc, sql } from './call-db.mjs';
 import assert from 'node:assert/strict';
 import { chromium } from 'playwright-core';
 
@@ -24,11 +26,43 @@ try {
   await caller.getByRole('button',{name:'Join audio room'}).click();
   await caller.getByText('Room admission, signaling, or microphone unavailable').waitFor();
 
+  await sql(`truncate netbridge.call_activations, netbridge.call_presence;
+    insert into netbridge.simulated_data_observations values ('${recipientId}','MTN','data_unavailable',0,clock_timestamp());
+    insert into netbridge.simulated_data_quotes(product_id,carrier,coverage,amount_kobo,expires_at)
+      values ('sim-mtn-100','MTN','unrestricted',10000,clock_timestamp()+interval '5 minutes');`);
+  await recipient.context().setOffline(true);
   await caller.goto(base + '/calls');
-  await caller.getByLabel('Recipient call address').fill('00000000-0000-4000-a000-000000000002');
+  await caller.getByLabel('Recipient call address').fill(recipientId);
+  const invitedAt = performance.now();
   await caller.getByRole('button',{name:'Send simulated invitation'}).click();
-  await caller.getByText('Outgoing · ringing',{exact:false}).waitFor();
+  await caller.getByText('Outgoing · ringing · Recipient reachability unverified · Simulated allocation reserved').waitFor();
+  const reservationMs = Math.round(performance.now() - invitedAt);
+  const record = JSON.parse(await sql('select row_to_json(a) from netbridge.call_activations a'));
+  assert.equal(await callRpc(callerId, 'invite', recipientId, record.request_key), 'OK');
+  assert.equal(await sql('select count(*) from netbridge.call_activations'), '1');
+  const worker = () => sql('set role netbridge_simulation_worker; select netbridge.process_communication_queue();');
+  const settlementAt = performance.now();
+  await worker();
+  const settlementMs = Math.round(performance.now() - settlementAt);
+  const progress = () => caller.getByRole('region', {name:'Activation progress'});
+  await caller.reload();
+  await progress().getByText('Sponsored allocation: delivered (simulation only)').waitFor();
+  await progress().getByText('Recipient presence: Unverified').waitFor();
+  assert.equal(await callRpc(recipientId, 'accept', record.id), 'DENIED');
+  assert.equal(await sql("select string_agg(event || ':' || amount_kobo, ',' order by event) from netbridge.simulation_ledger"), 'capture:10000,reserve:10000');
+  assert.equal(await caller.getByRole('link',{name:'Open audio lab'}).count(), 0);
+  const premature = await caller.context().newPage();
+  await premature.goto(base + '/audio-lab?call=' + record.id);
+  await premature.getByRole('button',{name:'Join audio room'}).click();
+  await premature.getByText('Room admission, signaling, or microphone unavailable').waitFor();
+  await premature.close();
+
+  const restoredAt = performance.now();
+  await recipient.context().setOffline(false);
   await recipient.goto(base + '/calls');
+  await recipient.getByText('Recipient presence: Active session reported by server').waitFor();
+  const presenceMs = Math.round(performance.now() - restoredAt);
+  const acceptAt = performance.now();
   await recipient.getByRole('button',{name:'Accept',exact:true}).click();
   await recipient.getByRole('link',{name:'Open audio lab'}).click();
   await caller.reload();
@@ -46,6 +80,8 @@ try {
     assert.ok(await page.getByRole('button',{name:'Leave room'}).isEnabled());
     await page.getByText(/^Room transport bytes [1-9][0-9]*$/).waitFor({timeout:15000});
   }
+  console.log('Phase 8B timings (ms)', JSON.stringify({reservationMs, settlementMs, presenceMs,
+    acceptanceThroughTwoClientMediaMs:Math.round(performance.now()-acceptAt)}));
   const pages = [caller, recipient];
   const calls = pages.map(page => new URL(page.url()).searchParams.get('call'));
   assert.equal(calls[0], calls[1]);
@@ -95,9 +131,14 @@ try {
     assert.equal(await roomAudio(page).count(), 0);
     assert.ok(await page.getByRole('button',{name:'Join audio room'}).isDisabled());
   }
-  const expired = await fetch('http://127.0.0.1:3900/__fixture/expire-call', {method:'POST'});
-  assert.ok(expired.ok);
-  await caller.reload();
+  const expiredKey = randomUUID();
+  assert.equal(await callRpc(callerId,'invite',recipientId,expiredKey), 'OK');
+  assert.equal(await callRpc(recipientId,'presence'), 'OK');
+  const expired = (await callRpc(recipientId,'state')).calls.find(call => call.state === 'ringing');
+  assert.ok(expired);
+  assert.equal(await callRpc(recipientId,'accept',expired.id), 'OK');
+  await sql("update netbridge.call_activations set expires_at=clock_timestamp()-interval '1 second' where cancelled_at is null");
+  await caller.goto(base + '/audio-lab?call=' + expired.id);
   await caller.getByRole('button',{name:'Join audio room'}).click();
   await caller.getByText('Room admission, signaling, or microphone unavailable').waitFor();
   assert.equal(await roomAudio(caller).count(), 0);

@@ -15,4 +15,10 @@ export NETBRIDGE_TEST_LIVEKIT=true
 export NETBRIDGE_LIVEKIT_URL=ws://127.0.0.1:7880
 export NETBRIDGE_LIVEKIT_API_KEY=devkey
 export NETBRIDGE_LIVEKIT_API_SECRET=secret
-bash tests/browser/run-local.sh
+# Start the same isolated SQL fixture used by the database suite.
+(
+  source supabase/tests/start-fixture.sh
+  sql < supabase/tests/phase8b-browser.sql
+  export NETBRIDGE_BROWSER_DB="$db"
+  bash tests/browser/run-local.sh
+)

@@ -1,12 +1,13 @@
+import { callerId, recipientId, callRpc, useCallDatabase } from './call-db.mjs';
 import http from 'node:http';
 const user = {
-  id: '00000000-0000-4000-a000-000000000001',
+  id: callerId,
   aud: 'authenticated', role: 'authenticated', email: 'test@example.test',
   email_confirmed_at: '2026-12-05T00:00:00Z',
   app_metadata: {}, user_metadata: { role: 'admin' },
   created_at: '2026-12-05T00:00:00Z',
 };
-const admin = { ...user, id:'00000000-0000-4000-a000-000000000002', email:'victor@pcgh.online', app_metadata:{role:'admin'}, factors:[] };
+const admin = { ...user, id:recipientId, email:'victor@pcgh.online', app_metadata:{role:'admin'}, factors:[] };
 const factorId='00000000-0000-4000-a000-000000000003';
 function accessToken(account, aal) {
   return ['{"alg":"HS256","typ":"JWT"}', JSON.stringify({sub:account.id,aal,exp:Math.floor(Date.now()/1000)+3600}), 'fixture']
@@ -37,8 +38,16 @@ http.createServer(async (request, response) => {
   let code=200, data={};
   const bearer=request.headers.authorization;
   const isAdmin=bearer==='Bearer '+adminToken || bearer==='Bearer '+adminStepUpToken;
-  if(path==='/__fixture/expire-call' && request.method==='POST' && invitation) {
-    invitation={...invitation,state:'accepted',expires_at:new Date(0).toISOString()};
+  if (useCallDatabase && (isAdmin || bearer==='Bearer '+token)
+    && ['/rest/v1/rpc/netbridge_call_action','/rest/v1/rpc/netbridge_call_state'].includes(path)) {
+    try {
+      data = await callRpc(isAdmin ? recipientId : callerId,
+        path.endsWith('_state') ? 'state' : body.action, body.target, body.request_key);
+    } catch (error) {
+      console.error('Disposable call RPC failed', error.message);
+      code=500;
+      data={message:'Disposable call RPC failed'};
+    }
   }
   else if(path==='/user' && isAdmin) data=admin;
   else if(path==='/user' && bearer==='Bearer '+token) data=user;

@@ -29,3 +29,11 @@ It starts a pinned LiveKit container bound to loopback ports 7880–7882 and use
 An administrator with AAL2 can see ringing invitations, unknown allocations and 30-day counts of lab sessions, aggregate duration, observed transport bytes and simulated captured kobo. These figures are operational accounting, without a pricing or invoicing model. Emergency shutdown pauses call activation and disables both simulation wallet switches in a database transaction. The client checks admission and disconnects on the next refresh. Re-enabling requires an approved operator action in the dedicated development environment.
 
 New migrations are local/CI verified candidate changes. The eight previously applied hosted files remain unchanged. Hosted infrastructure, auth and rollout are handled separately.
+
+## Phase 8B end-to-end fixture
+
+The LiveKit wrapper starts the same socket-only disposable PostgreSQL fixture as the SQL suite. Browser call state and mutations run the existing authenticated RPCs against that database. The loopback Auth fixture supplies identities, and the test operator injects synthetic zero-balance evidence, an eligible quote, and a worker tick. No vendor is contacted.
+
+The test asserts that a captured simulated allocation leaves the invitation ringing, the offline recipient without presence, and audio admission denied. Playwright explicitly restores connectivity. The recipient browser then sends an authenticated heartbeat and accepts the same invitation. Both clients join the same LiveKit room and recover audio after subsequent interruptions. This fixture makes no claim that settlement can restore connectivity or reach a handset before it comes online.
+
+Stale or unknown evidence, expired quotes, consent revocation, and delayed, failed or cancelled allocations are exercised in disposable PostgreSQL. Carrier evidence and zero-data bootstrap remain external dependencies. Server-side removal of already connected participants remains a separate security milestone.
