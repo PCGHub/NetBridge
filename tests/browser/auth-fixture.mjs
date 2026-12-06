@@ -37,7 +37,10 @@ http.createServer(async (request, response) => {
   let code=200, data={};
   const bearer=request.headers.authorization;
   const isAdmin=bearer==='Bearer '+adminToken || bearer==='Bearer '+adminStepUpToken;
-  if(path==='/user' && isAdmin) data=admin;
+  if(path==='/__fixture/expire-call' && request.method==='POST' && invitation) {
+    invitation={...invitation,state:'accepted',expires_at:new Date(0).toISOString()};
+  }
+  else if(path==='/user' && isAdmin) data=admin;
   else if(path==='/user' && bearer==='Bearer '+token) data=user;
   else if(path==='/token' && body.email===admin.email && body.password==='fixture-password') data=sessionFor(admin,adminToken);
   else if(path==='/factors' && isAdmin && body.factor_type==='totp') {
@@ -67,7 +70,7 @@ http.createServer(async (request, response) => {
   else if(path==='/rest/v1/rpc/netbridge_call_action' && (isAdmin || bearer==='Bearer '+token)) {
     data='OK';
     if (body.action==='invite' && !isAdmin && body.target===admin.id) {
-      invitation={id:callId,state:'ringing',recipient_reachable:false,allocation_state:'reserved'};
+      invitation={id:callId,state:'ringing',expires_at:new Date(Date.now()+1800000).toISOString(),recipient_reachable:false,allocation_state:'reserved'};
     } else if (body.action==='accept' && isAdmin && invitation?.state==='ringing') {
       invitation={...invitation,state:'accepted',recipient_reachable:true,allocation_state:'failed'};
     } else if (body.action==='cancel' && invitation) invitation={...invitation,state:'cancelled'};

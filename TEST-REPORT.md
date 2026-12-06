@@ -60,3 +60,16 @@ A disposable Supabase CLI dry run used 11 history rows, including locally constr
 ## Phase 6 local automatic allocation
 
 The disposable PostgreSQL suite passed with the local-only Phase 6 migration. It verified fail-closed connectivity evidence and balances, compatible unrestricted quotes, quote freshness, ordinary recipient consent, wallet and per-user caps, duplicate events, concurrent invitations, expiry, and release when a reserved quote expires or consent is revoked. The worker captured one allocation in the parallel test competing for one bundle's budget. Hosted migration staging still includes each hosted source once and excludes all local-only migrations. Type checking, production build, workspace tests, 70 offline lab tests, six commercial model tests and the dependency audit passed locally.
+
+## Phase 7C audio recovery
+
+The disposable LiveKit SFU exchanged audio between independent Chromium sessions with synthetic microphones. Both clients recovered twice using the same accepted call ID. The test checked a single LiveKit playback element per client after recovery, denied unauthenticated and unaccepted admissions, denied an expired admission, and verified cancellation while offline, cleanup and usage recording.
+
+| Browser fixture | Caller recovery | Recipient recovery | Measured outgoing RTP payload | Inbound jitter | Observed loss |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Restore after browser offline | 2,069 ms | 2,061 ms | 13.9–14.9 kb/s | 1 ms | 0% |
+| Restore with Chromium throttling | 3,664 ms | 3,655 ms | 16.7–17.0 kb/s | 1 ms | 0% |
+
+The throttled run requested 150 ms latency and 12,000 B/s down and 8,000 B/s up. Chromium's packet-loss emulation did not register in sampled RTP counters. The recovery target was 10 kb/s and the measured RTP payload was higher. The recovery timer used the browser online event and movement in both audio RTP directions. ICE RTT was 1 ms in the sampled results. The unthrottled run met the 1–3 second target. The throttled run exceeded it. These local results do not establish hosted WAN recovery, audible intelligibility or codec performance on physical devices.
+
+The optimized build, TypeScript, 25 workspace tests, 70 lab tests, six commercial tests and disposable PostgreSQL concurrency suite passed. npm audit reported zero known vulnerabilities. The managed browser skipped the existing direct peer ICE smoke assertion, and the separate two-client LiveKit test ran.

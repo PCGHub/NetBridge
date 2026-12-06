@@ -1,176 +1,333 @@
 'use client';
 
 import { useEffect, useRef, useState } from 'react';
-import type { Room, Track } from 'livekit-client';
-import { callAction } from '../calls/actions';
-import { recordAudioLab, requestAudioRoom } from './actions';
-import { sampleReports, targetBitrate, transportByteCounters } from './audio-engine';
+import type { LocalAudioTrack, Room, Track } from 'livekit-client';
+import { checkAudioRoom, recordAudioLab, requestAudioRoom } from './actions';
+import { audioRecoveryDelays, audioRtpCounts, bidirectionalAudioAdvanced, sampleReports, targetBitrate, transportByteCounters } from './audio-engine';
+
+type Session = { stop: (message: string, save?: boolean) => void };
 
 export function LiveKitRoom({ callId }: { callId: string }) {
-  const active = useRef<Room | null>(null);
+  const active = useRef<Session | null>(null);
+  const teardown = useRef(Promise.resolve());
   const playback = useRef<HTMLDivElement>(null);
-  const usage = useRef<{ id: string; started: number; bytes: number; observed: boolean } | null>(null);
-  const [transportBytes, setTransportBytes] = useState<number | null>(null);
-  const [usageStatus, setUsageStatus] = useState('');
-  const timer = useRef<ReturnType<typeof setInterval> | undefined>(undefined);
-  const mounted = useRef(true);
   const [status, setStatus] = useState('Disconnected');
   const [busy, setBusy] = useState(false);
-  const [stats, setStats] = useState<Awaited<ReturnType<typeof sampleReports>>['sample']>();
+  const [stats, setStats] = useState<ReturnType<typeof sampleReports>['sample']>();
   const [bitrate, setBitrate] = useState(16);
+  const [transportBytes, setTransportBytes] = useState<number | null>(null);
+  const [usageStatus, setUsageStatus] = useState('');
+  const [recovery, setRecovery] = useState<{ count: number; ms: number } | null>(null);
 
-  function disconnect() {
-    clearInterval(timer.current);
-    const room = active.current;
-    active.current = null;
-    playback.current?.replaceChildren();
-    if (room) void room.disconnect();
-    const measured = usage.current;
-    usage.current = null;
-    if (measured?.observed && mounted.current) {
-      const duration = Math.min(1800000, Math.round(performance.now() - measured.started));
-      if (duration > 0) void recordAudioLab(measured.id, duration, measured.bytes).then(
-        saved => setUsageStatus(saved ? 'Room usage saved.' : 'Room usage could not be saved.'),
-        () => setUsageStatus('Room usage could not be saved.'),
-      );
-    }
-  }
+  useEffect(() => () => active.current?.stop('Disconnected', false), [callId]);
 
-  useEffect(() => {
-    mounted.current = true;
-    return () => { mounted.current = false; disconnect(); };
-  }, []);
-
-  async function join() {
+  function join() {
+    if (active.current) return;
     setBusy(true);
-    setStatus('Requesting room access');
     setTransportBytes(null);
     setUsageStatus('');
-    let room: Room | undefined;
-    try {
-      const access = await requestAudioRoom(callId);
-      if (!access) throw new Error('Room admission unavailable');
-      const sdk = await import('livekit-client');
-      if (!mounted.current) return;
-      room = new sdk.Room({
-        reconnectPolicy: { nextRetryDelayInMs: ({ retryCount }) => [0, 1000, 3000][retryCount] ?? null },
-        publishDefaults: { audioPreset: { maxBitrate: 16000 }, dtx: true, red: true, forceStereo: false },
-      });
-      const joined = room;
-      let remote: Track | undefined;
-      room.on(sdk.RoomEvent.TrackSubscribed, track => {
-        if (track.kind === sdk.Track.Kind.Audio && active.current === joined) {
-          remote = track;
-          if (playback.current) playback.current.replaceChildren(track.attach());
-        }
-      });
-      room.on(sdk.RoomEvent.TrackUnsubscribed, track => {
-        track.detach();
-        if (remote === track) remote = undefined;
-      });
-      room.on(sdk.RoomEvent.Reconnecting, () => {
-        if (active.current === joined) setStatus('Reconnecting to LiveKit');
-      });
-      room.on(sdk.RoomEvent.Reconnected, () => {
-        if (active.current === joined) setStatus('Connected to LiveKit');
-      });
-      room.on(sdk.RoomEvent.Disconnected, () => {
-        if (active.current === joined) {
-          disconnect();
-          setBusy(false);
-          setStatus('Disconnected');
-        }
-      });
-      active.current = room;
-      await room.connect(access.endpoint, access.token);
-      if (active.current !== joined) return;
-      const publication = await room.localParticipant.setMicrophoneEnabled(true, { channelCount: 1 });
-      if (active.current !== joined) {
-        publication?.track?.stop();
-        return;
-      }
-      const microphone = publication?.audioTrack;
-      const measured = { id: crypto.randomUUID(), started: performance.now(), bytes: 0, observed: false };
-      usage.current = measured;
-      const lastCounters = new Map<string, number>();
-      let previous: ReturnType<typeof sampleReports>['counters'];
-      let currentTarget = 16;
-      let goodSamples = 0;
-      let measuring = false;
-      let lastAdmissionCheck = Date.now();
-      setStatus('Connected to LiveKit');
-      setBitrate(currentTarget);
-      timer.current = setInterval(async () => {
-        if (active.current !== joined || measuring) return;
-        measuring = true;
-        try {
-          if (performance.now() - measured.started >= 1800000) {
-            disconnect();
-            setBusy(false);
-            setStatus('Room time limit reached');
-            return;
-          }
-          if (Date.now() - lastAdmissionCheck >= 15000) {
-            lastAdmissionCheck = Date.now();
-            const result = await callAction('presence');
-            if (active.current !== joined) return;
-            if (result.status === 'UNAUTHORIZED' || (result.data && !result.data.calls.some(
-              (call: { id: string; state: string }) => call.id === callId && call.state === 'accepted',
-            ))) {
-              disconnect();
-              setBusy(false);
-              setStatus('Invitation ended');
-              return;
-            }
-          }
-          const [sending, receiving] = await Promise.all([microphone?.getRTCStatsReport(), remote?.getRTCStatsReport()]);
-          const result = sampleReports(sending, receiving, previous);
-          if (active.current !== joined) return;
-          previous = result.counters;
-          setStats(result.sample);
-          for (const [id, bytes] of transportByteCounters(sending, receiving)) {
-            const before = lastCounters.get(id) ?? 0;
-            measured.bytes += bytes >= before ? bytes - before : bytes;
-            lastCounters.set(id, bytes);
-            measured.observed = true;
-          }
-          if (measured.observed) setTransportBytes(measured.bytes);
-          const target = targetBitrate(result.sample);
-          const sender = microphone?.sender;
-          goodSamples = target > currentTarget ? goodSamples + 1 : 0;
-          if (sender && (target < currentTarget || goodSamples >= 3)) {
-            const parameters = sender.getParameters();
-            if (!parameters.encodings.length) return;
-            parameters.encodings[0].maxBitrate = target * 1000;
-            await sender.setParameters(parameters);
-            currentTarget = target;
-            goodSamples = 0;
-            setBitrate(target);
-          }
-        } catch {
-          // SDK negotiation can temporarily remove track statistics or encodings.
-        } finally {
-          measuring = false;
-        }
-      }, 1000);
-    } catch {
-      if (room === active.current) disconnect();
-      if (mounted.current) {
-        setBusy(false);
-        setStatus('Room admission, signaling, or microphone unavailable');
+    setStats(undefined);
+    setRecovery(null);
+
+    const sessionId = crypto.randomUUID();
+    const started = performance.now();
+    let bytes = 0;
+    let observed = false;
+    let joinedOnce = false;
+    let room: Room | null = null;
+    let remote: Track | undefined;
+    let microphone: LocalAudioTrack | undefined;
+    let connecting = false;
+    let admitted = false;
+    let recovering = false;
+    let restoredAt: number | undefined;
+    let recoveryCount = 0;
+    let attempts = 0;
+    let generation = 0;
+    let interruption = 0;
+    let retry: ReturnType<typeof setTimeout> | undefined;
+    let expiry: ReturnType<typeof setTimeout> | undefined;
+    let lastAdmissionCheck = 0;
+    let lastMetrics = 0;
+    let counts: ReturnType<typeof audioRtpCounts> | undefined;
+    let previous: ReturnType<typeof sampleReports>['counters'];
+    let currentTarget = 16;
+    let goodSamples = 0;
+    let measuring = false;
+    const lastCounters = new Map<string, number>();
+
+    const session: Session = { stop };
+    active.current = session;
+    const live = () => active.current === session;
+
+    function silence() {
+      admitted = false;
+      if (microphone) microphone.mediaStreamTrack.enabled = false;
+      const element = playback.current?.querySelector('audio');
+      if (element) element.muted = true;
+    }
+
+    function dropRoom() {
+      generation++;
+      silence();
+      remote?.detach();
+      remote = undefined;
+      microphone = undefined;
+      playback.current?.replaceChildren();
+      const previousRoom = room;
+      room = null;
+      counts = undefined;
+      previous = undefined;
+      lastCounters.clear();
+      if (previousRoom) {
+        previousRoom.removeAllListeners();
+        teardown.current = teardown.current.then(() => previousRoom.disconnect()).catch(() => {});
       }
     }
+
+    function stop(message: string, save = true) {
+      if (!live()) return;
+      active.current = null;
+      clearTimeout(retry);
+      clearTimeout(expiry);
+      clearInterval(timer);
+      window.removeEventListener('offline', offline);
+      window.removeEventListener('online', online);
+      dropRoom();
+      if (!save) return;
+      setBusy(false);
+      setStatus(message);
+      const elapsed = Math.min(1800000, Math.round(performance.now() - started));
+      if (observed && elapsed > 0) void recordAudioLab(sessionId, elapsed, bytes).then(
+        saved => { if (!active.current) setUsageStatus(saved ? 'Room usage saved.' : 'Room usage could not be saved.'); },
+        () => { if (!active.current) setUsageStatus('Room usage could not be saved.'); },
+      );
+    }
+
+    function setExpiry(expiresAt: number) {
+      clearTimeout(expiry);
+      expiry = setTimeout(() => stop('Invitation ended'), Math.max(0, expiresAt - Date.now()));
+    }
+
+    function beginRecovery() {
+      interruption++;
+      if (!recovering) { recovering = true; restoredAt = undefined; }
+      counts = undefined;
+      previous = undefined;
+      goodSamples = 0;
+      silence();
+    }
+
+    function offline() {
+      if (!live()) return;
+      clearTimeout(retry);
+      beginRecovery();
+      restoredAt = undefined;
+      dropRoom();
+      setStatus('Waiting for connectivity');
+    }
+
+    function online() {
+      if (!live() || !recovering) return;
+      restoredAt = performance.now();
+      schedule();
+    }
+
+    function schedule() {
+      if (!live() || connecting || room || !navigator.onLine) return;
+      clearTimeout(retry);
+      const delay = audioRecoveryDelays[attempts];
+      if (delay === undefined) { stop('Connection recovery exhausted'); return; }
+      retry = setTimeout(() => void connect(), delay);
+      setStatus('Reconnecting to LiveKit');
+    }
+
+    async function verifyRoom(candidate: Room, attempt: number) {
+      const result = await checkAudioRoom(callId).catch(() => ({ status: 'unavailable' as const }));
+      if (!live() || room !== candidate || attempt !== generation) return false;
+      if (result.status === 'ended') stop('Invitation ended');
+      else if (result.status === 'accepted') {
+        lastAdmissionCheck = Date.now();
+        setExpiry(result.expiresAt);
+        return true;
+      }
+      return false;
+    }
+
+    function enableAudio() {
+      admitted = true;
+      if (microphone) microphone.mediaStreamTrack.enabled = true;
+      const element = playback.current?.querySelector('audio');
+      if (element) element.muted = false;
+    }
+
+    async function connect() {
+      if (!live() || connecting || room || !navigator.onLine) return;
+      connecting = true;
+      const attempt = ++generation;
+      attempts++;
+      let candidate: Room | undefined;
+      try {
+        await teardown.current;
+        if (!live() || attempt !== generation) return;
+        const access = await requestAudioRoom(callId);
+        if (!live() || attempt !== generation) return;
+        if (access.status === 'ended') {
+          stop(joinedOnce ? 'Invitation ended' : 'Room admission, signaling, or microphone unavailable');
+          return;
+        }
+        if (access.status !== 'accepted') throw new Error('Admission unavailable');
+        if (recovering) restoredAt ??= performance.now();
+        setExpiry(access.expiresAt);
+        const sdk = await import('livekit-client');
+        if (!live() || attempt !== generation) return;
+        currentTarget = recovering ? 10 : 16;
+        setBitrate(currentTarget);
+        candidate = new sdk.Room({
+          reconnectPolicy: { nextRetryDelayInMs: ({ retryCount }) => audioRecoveryDelays[retryCount] ?? null },
+          publishDefaults: { audioPreset: { maxBitrate: currentTarget * 1000 }, dtx: true, red: true, forceStereo: false },
+        });
+        const joined = candidate;
+        const current = () => live() && room === joined && generation === attempt;
+        room = joined;
+        joined.on(sdk.RoomEvent.TrackSubscribed, track => {
+          if (!current() || track.kind !== sdk.Track.Kind.Audio || remote === track) return;
+          remote?.detach();
+          remote = track;
+          const element = track.attach() as HTMLAudioElement;
+          element.muted = !admitted;
+          playback.current?.replaceChildren(element);
+        });
+        joined.on(sdk.RoomEvent.TrackUnsubscribed, track => {
+          track.detach();
+          if (remote === track) { remote = undefined; playback.current?.replaceChildren(); }
+        });
+        function reconnecting() {
+          if (!current()) return;
+          beginRecovery();
+          setStatus('Reconnecting to LiveKit');
+        }
+        joined.on(sdk.RoomEvent.Reconnecting, reconnecting);
+        joined.on(sdk.RoomEvent.SignalReconnecting, reconnecting);
+        joined.on(sdk.RoomEvent.Reconnected, () => {
+          if (!current()) return;
+          if (recovering) restoredAt ??= performance.now();
+          const observedInterruption = interruption;
+          void verifyRoom(joined, attempt).then(allowed => {
+            if (!current() || interruption !== observedInterruption) return;
+            if (allowed && joined.state === sdk.ConnectionState.Connected) {
+              enableAudio();
+              setStatus('Verifying recovered audio');
+            }
+            else { dropRoom(); schedule(); }
+          });
+        });
+        joined.on(sdk.RoomEvent.Disconnected, reason => {
+          if (!current()) return;
+          if (reason === sdk.DisconnectReason.DUPLICATE_IDENTITY || reason === sdk.DisconnectReason.PARTICIPANT_REMOVED
+            || reason === sdk.DisconnectReason.ROOM_DELETED) {
+            stop('Invitation ended');
+            return;
+          }
+          beginRecovery();
+          dropRoom();
+          schedule();
+        });
+        await joined.connect(access.endpoint, access.token, { maxRetries: 0 });
+        if (!current()) return;
+        const publication = await joined.localParticipant.setMicrophoneEnabled(true, { channelCount: 1 });
+        if (!current()) { publication?.track?.stop(); return; }
+        microphone = publication?.audioTrack;
+        if (!microphone) throw new Error('Microphone unavailable');
+        lastAdmissionCheck = Date.now();
+        joinedOnce = true;
+        enableAudio();
+        setStatus(recovering ? 'Verifying recovered audio' : 'Connected to LiveKit');
+        if (!recovering) attempts = 0;
+      } catch {
+        if (!live() || attempt !== generation) return;
+        if (candidate && room === candidate) dropRoom();
+        if (!recovering) stop('Room admission, signaling, or microphone unavailable');
+      } finally {
+        connecting = false;
+        if (live() && recovering && !room) schedule();
+      }
+    }
+
+    const timer = setInterval(async () => {
+      if (!live() || !room || !admitted || measuring) return;
+      measuring = true;
+      const sampledRoom = room;
+      const attempt = generation;
+      const observedInterruption = interruption;
+      try {
+        if (Date.now() - lastAdmissionCheck >= 5000 && !await verifyRoom(sampledRoom, attempt)) {
+          if (live() && room === sampledRoom && interruption === observedInterruption) { beginRecovery(); dropRoom(); schedule(); }
+          return;
+        }
+        const [sending, receiving] = await Promise.all([microphone?.getRTCStatsReport(), remote?.getRTCStatsReport()]);
+        if (!live() || room !== sampledRoom || !admitted || interruption !== observedInterruption) return;
+
+        const current = audioRtpCounts(sending, receiving);
+        if (recovering && counts && restoredAt !== undefined && bidirectionalAudioAdvanced(counts, current)) {
+          setRecovery({ count: ++recoveryCount, ms: Math.round(performance.now() - restoredAt) });
+          recovering = false;
+          restoredAt = undefined;
+          attempts = 0;
+          setStatus('Connected to LiveKit');
+        }
+        counts = current;
+
+        const at = performance.now();
+        if (at - lastMetrics < 1000) return;
+        lastMetrics = at;
+        const result = sampleReports(sending, receiving, previous);
+        previous = result.counters;
+        setStats(result.sample);
+        for (const [id, amount] of transportByteCounters(sending, receiving)) {
+          const before = lastCounters.get(id) ?? 0;
+          bytes += amount >= before ? amount - before : amount;
+          lastCounters.set(id, amount);
+          observed = true;
+        }
+        if (observed) setTransportBytes(bytes);
+        const target = recovering ? Math.min(10, targetBitrate(result.sample)) : targetBitrate(result.sample);
+        const sender = microphone?.sender;
+        goodSamples = target > currentTarget ? goodSamples + 1 : 0;
+        if (sender && (target < currentTarget || goodSamples >= 3)) {
+          const parameters = sender.getParameters();
+          if (!parameters.encodings.length) return;
+          parameters.encodings[0].maxBitrate = target * 1000;
+          await sender.setParameters(parameters);
+          if (!live() || room !== sampledRoom || !admitted || interruption !== observedInterruption) return;
+          currentTarget = target;
+          goodSamples = 0;
+          setBitrate(target);
+        }
+      } catch {
+        // Browser stats are temporarily unavailable during transport changes.
+      } finally {
+        measuring = false;
+      }
+    }, 250);
+
+    window.addEventListener('offline', offline);
+    window.addEventListener('online', online);
+    setStatus('Requesting room access');
+    if (navigator.onLine) void connect();
+    else offline();
   }
 
   return <section className="card">
     <h2>Independent LiveKit audio room</h2>
     <p>Join uses your microphone and an accepted NetBridge invitation. Use headphones for testing.</p>
-    <button disabled={busy} onClick={() => void join()}>Join audio room</button>
-    <button disabled={!busy} onClick={() => { disconnect(); setBusy(false); setStatus('Disconnected'); }}>Leave room</button>
+    <button disabled={busy || status === 'Invitation ended'} onClick={join}>Join audio room</button>
+    <button disabled={!busy} onClick={() => active.current?.stop('Disconnected')}>Leave room</button>
     <div ref={playback} />
     <p role="status">{status}</p>
-    <p>Target bitrate {bitrate} kb/s</p>
+    <p>Target bitrate {bitrate} kb/s · RTP payload {stats?.payloadKbps?.toFixed(1) ?? 'Unavailable'} kb/s</p>
     <p>Room transport bytes {transportBytes ?? 'Unavailable'}</p>
+    {recovery && <p>Audio recovery {recovery.count}: {recovery.ms} ms</p>}
     {usageStatus && <p role="status">{usageStatus}</p>}
     <p>Loss {stats?.lossPercent?.toFixed(1) ?? 'Unavailable'} · Jitter {stats?.jitterMs?.toFixed(1) ?? 'Unavailable'} ms · RTT {stats?.rttMs?.toFixed(1) ?? 'Unavailable'} ms</p>
   </section>;

@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { opusDescription, sampleReports, targetBitrate } from '../apps/web/app/audio-lab/audio-engine.ts';
+import { audioRecoveryDelays, audioRtpCounts, bidirectionalAudioAdvanced, opusDescription, sampleReports, targetBitrate } from '../apps/web/app/audio-lab/audio-engine.ts';
 
 test('Opus SDP requests mono, DTX and FEC without changing the sample-clock mapping', () => {
   const result = opusDescription({ type: 'offer',
@@ -29,4 +29,19 @@ test('stats distinguish loss, transport bytes, payload rate and outgoing capacit
   assert.equal(targetBitrate({ ...sample, lossPercent: 0 }), 28);
   assert.equal(sampleReports(sending,receiving,{ at:performance.now()-1000,bytes:5000,received:120,lost:4 }).sample.lossPercent, null);
   assert.equal(sampleReports().sample.bytes, null);
+});
+
+
+test('recovery requires advancing RTP in both directions on the same streams', () => {
+  const counts = (sent, received, inbound = 'receive') => audioRtpCounts(
+    new Map([['send', { id:'send', type:'outbound-rtp', kind:'audio', packetsSent:sent }]]),
+    new Map([[inbound, { id:inbound, type:'inbound-rtp', kind:'audio', packetsReceived:received }]]),
+  );
+  const previous = counts(100, 120);
+  assert.equal(bidirectionalAudioAdvanced(previous, counts(110, 130)), true);
+  assert.equal(bidirectionalAudioAdvanced(previous, counts(110, 120)), false);
+  assert.equal(bidirectionalAudioAdvanced(previous, counts(101, 130, 'replacement')), false);
+  assert.equal(bidirectionalAudioAdvanced(previous, counts(1, 2)), false);
+  assert.equal(bidirectionalAudioAdvanced(previous, audioRtpCounts()), false);
+  assert.deepEqual(audioRecoveryDelays, [0, 300, 700, 1400, 2500]);
 });

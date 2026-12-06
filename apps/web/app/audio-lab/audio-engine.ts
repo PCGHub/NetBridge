@@ -90,3 +90,22 @@ export function transportByteCounters(...reports: (RTCStatsReport | undefined)[]
   }
   return counters;
 }
+
+export const audioRecoveryDelays = [0, 300, 700, 1400, 2500] as const;
+
+export function audioRtpCounts(sending?: RTCStatsReport, receiving?: RTCStatsReport) {
+  const find = (report: RTCStatsReport | undefined, direction: string, field: string) => {
+    const stream = report && [...report.values()].find(entry => entry.type === direction && entry.kind === 'audio');
+    const packets = numeric(stream?.[field]);
+    return packets === null || typeof stream.id !== 'string' ? null : { id: stream.id as string, packets };
+  };
+  return { outgoing: find(sending, 'outbound-rtp', 'packetsSent'), incoming: find(receiving, 'inbound-rtp', 'packetsReceived') };
+}
+
+export function bidirectionalAudioAdvanced(previous: ReturnType<typeof audioRtpCounts>, current: ReturnType<typeof audioRtpCounts>) {
+  return (['outgoing', 'incoming'] as const).every(direction => {
+    const before = previous[direction];
+    const after = current[direction];
+    return !!before && !!after && before.id === after.id && after.packets > before.packets;
+  });
+}
