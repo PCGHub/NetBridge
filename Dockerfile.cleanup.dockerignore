@@ -1,0 +1,16 @@
+**
+!package.json
+!package-lock.json
+!apps/
+apps/*
+!apps/web/
+apps/web/*
+!apps/cleanup-worker/
+apps/cleanup-worker/*
+!apps/cleanup-worker/package.json
+!apps/web/lib/
+apps/web/lib/*
+!apps/web/lib/livekit-control.mjs
+!scripts/
+scripts/*
+!scripts/run-call-cleanup.mjs

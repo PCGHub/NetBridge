@@ -114,3 +114,9 @@ The disposable SFU rejected both a never-created room and a deleted room with HT
 Recovery samples showed 12.5–17.7 kb/s RTP payload, 1–2 ms jitter and 0% observed loss. Browser throttling and mobile emulation do not establish physical-device performance. The managed local browser skipped the direct peer ICE assertion and exercised the two-client LiveKit path. The optimized build, TypeScript, 26 workspace tests, 70 lab tests, six commercial tests and the disposable PostgreSQL suite passed. npm audit reported zero known vulnerabilities.
 
 Hosted Cloud revocation, replay reason and worker installation remain pending. Neither managed admission nor cleanup was enabled on hosted infrastructure.
+
+## Render cleanup worker container
+
+The dedicated image built with locked worker workspace dependencies and passed the non-root Node.js 24 and PostgreSQL client checks. The default startup guard refused to run with the activation flags off. Image metadata held no runtime credentials. The worker ran with a read-only filesystem and no capabilities in an isolated namespace with disposable PostgreSQL 17 and LiveKit.
+
+A competing process could not acquire the held PostgreSQL lease. A temporary SFU outage produced a degraded health event. After recovery the worker deleted the terminal room and logged healthy status. SIGTERM during an in-flight provider operation exited with status zero and released the lease within the 30-second shutdown allowance. The workspace and disposable SQL regression suites passed. The Render template was checked locally for one Starter worker, manual deploys, and disabled activation. No Render service was created.

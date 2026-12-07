@@ -1,0 +1,34 @@
+services:
+  - type: worker
+    name: pcgh-netbridge-call-cleanup
+    runtime: docker
+    branch: feat/netbridge-foundation
+    plan: starter
+    numInstances: 1
+    autoDeployTrigger: "off"
+    dockerfilePath: ./Dockerfile.cleanup
+    dockerContext: .
+    maxShutdownDelaySeconds: 30
+    envVars:
+      - key: NETBRIDGE_LIVEKIT_MANAGED_ROOMS
+        value: "false"
+      - key: NETBRIDGE_CALL_CLEANUP_ENABLED
+        value: "false"
+      - key: NETBRIDGE_LIVEKIT_URL
+        sync: false
+      - key: NETBRIDGE_LIVEKIT_API_KEY
+        sync: false
+      - key: NETBRIDGE_LIVEKIT_API_SECRET
+        sync: false
+      - key: PGHOST
+        sync: false
+      - key: PGPORT
+        value: "5432"
+      - key: PGDATABASE
+        sync: false
+      - key: PGUSER
+        sync: false
+      - key: PGPASSWORD
+        sync: false
+      - key: PGSSLMODE
+        value: verify-full

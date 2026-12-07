@@ -1,5 +1,5 @@
 # Sourced by disposable test runners from the repository root.
-db=$(docker run --rm -d --network none -e POSTGRES_HOST_AUTH_METHOD=trust postgres:17-bookworm -c listen_addresses='')
+db=$(docker run --rm -d --network none -e POSTGRES_HOST_AUTH_METHOD=trust postgres:17-bookworm -c "listen_addresses=${NETBRIDGE_FIXTURE_LISTEN:-}")
 trap 'docker stop "$db" >/dev/null' EXIT
 sql() { docker exec -i "$db" psql -X -U postgres -v ON_ERROR_STOP=1 "$@"; }
 ready=false

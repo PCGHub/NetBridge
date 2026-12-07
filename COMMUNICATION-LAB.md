@@ -52,6 +52,8 @@ The owner reports a physical LiveKit Cloud join, forced disconnect and no-auto-c
 
 A starting worker allocation is one shared vCPU and 128–256 MiB RAM. Budget roughly $0 incremental if it fits an approved existing runner, or allow an indicative $5–10/month for a small always-on runner. This excludes LiveKit Cloud plan and usage, database charges, and region-specific pricing. There is no new runtime charge for preparing the worker.
 
+For the dedicated Docker image and disabled Starter worker template, see the [Render deployment runbook](docs/RENDER-CALL-CLEANUP.md).
+
 ### Token lifecycle and termination behavior
 
 A call UUID determines one unique room. The database gives one creation claim to an authenticated participant of an active accepted call, with the same lock order as terminal mutations. The app checks state again after provisioning and before signing. Other requests can use that existing room but cannot recreate it. The long empty and departure timeouts support reconnecting after the initial token expires. If the one-time provisioning attempt fails before the room exists or the provider purges an active room, start a new invitation with a new room ID. If a provider operation was already in flight at termination, the worker can remove its late room. The application will not authorize a token for that terminal state.
