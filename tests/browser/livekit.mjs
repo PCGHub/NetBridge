@@ -116,8 +116,13 @@ try {
   for (const cycle of [1, 2]) {
     await disconnect();
     if (cycle === 2) {
-      await new Promise(resolve => setTimeout(resolve, Math.max(0, (initialExpiry + 1)*1000-Date.now())));
-      assert.ok(initialExpiry < Math.floor(Date.now()/1000));
+      // Timers can wake just before the wall-clock second changes. Wait for
+      // the actual JWT expiry condition, with a monotonic upper bound.
+      const expiryDeadline = performance.now() + 65000;
+      while (initialExpiry >= Math.floor(Date.now()/1000) && performance.now() < expiryDeadline) {
+        await new Promise(resolve => setTimeout(resolve, Math.min(1000, Math.max(50, (initialExpiry + 1)*1000-Date.now()))));
+      }
+      assert.ok(initialExpiry < Math.floor(Date.now()/1000), 'Initial token must expire before throttled recovery');
     }
     await Promise.all(pages.map(page => page.context().setOffline(false)));
     if (cycle === 2) await Promise.all(network.map(session => session.send('Network.emulateNetworkConditions', {
