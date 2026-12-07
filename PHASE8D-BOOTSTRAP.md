@@ -30,3 +30,29 @@ For disposable fixtures only, use a proposed 60-second connectivity observation 
 
 ## External gates
 VTpass/carrier must confirm trusted balance evidence availability, offline provisioning, unrestricted bundle compatibility, delivery semantics and reconciliation. If trusted balance evidence is unavailable, automatic zero-balance sponsorship remains disabled; any alternative explicitly requested sponsorship model requires separate design and approval. Phase 5B remains blocked. No hosted migrations, live purchases, SMS, provider requests, production deployment or VoiceBridge changes. Phase 8B already tests the core synthetic settlement-to-presence separation. Additional implementation and fixture verification remain pending.
+
+## Frontend implementation and backend handoff
+Development commits 8476969 and f1d3c6a update the existing call panel without changing the server contract. The panel displays invitation state, simulated allocation state, independently reported recipient presence, and admission readiness. The last successful presence refresh is timestamped; offline/recovering state is explicitly stale. After an action the client requests a fresh server snapshot rather than replaying the action. Existing polling/backoff and idempotency keys remain in use.
+
+| Existing allocation state | Display interpretation |
+| --- | --- |
+| null | No recorded simulated allocation; eligibility unknown |
+| reserved | Reservation only |
+| pending | Await settlement |
+| unknown | Reconcile original allocation; no blind retry |
+| delivered | Simulated delivery only; not proof of connectivity |
+| failed | No confirmed delivery |
+
+No new browser-derived balance or eligibility inference is introduced. The UI does not disclose private eligibility or budget reasons. It does not initiate purchases or independently grant audio admission. A paused invitation is currently blocked, not necessarily permanently terminal under every hosted schema version.
+
+### Frontend acceptance checklist
+- Open calls with no invitations: empty state shown.
+- Verify each existing allocation state renders its own explanation.
+- Disconnect browser: stale presence and disabled actions; reconnect: authoritative refresh and updated timestamp.
+- Confirm delivered allocation with absent recipient presence does not show connectivity confirmation.
+- Confirm accepted and synchronized call exposes the existing audio-lab link; terminal calls do not.
+- Confirm unknown allocation warns against blind retry; no new purchase control exists.
+- Confirm action errors and subsequent refresh do not silently replay invitations.
+
+### Remaining backend work (Codex)
+Inspect actual Phase 6 local candidate and hosted baseline differences before modifying anything. Integrate configurable synthetic delivery and bounded original-reference reconciliation with the existing ledger and admission paths. Keep provider outcomes independent of authenticated presence; preserve terminal state and reconcile late delivery without reopening invitations. Add disposable regression coverage for every acceptance case above and in the acceptance matrix, including concurrency, consent revocation, expiry and real two-client audio. Report exact timings and distinguish injected restoration from carrier provisioning. Do not apply hosted migrations, bypass previous restrictions, enable purchases, send SMS, create paid services or modify VoiceBridge. CI and physical Preview acceptance are separate verification gates.
