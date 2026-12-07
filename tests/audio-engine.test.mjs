@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { audioRecoveryDelays, audioRtpCounts, bidirectionalAudioAdvanced, opusDescription, sampleReports, targetBitrate } from '../apps/web/app/audio-lab/audio-engine.ts';
+import { audioRecoveryDelays, audioRtpCounts, bidirectionalAudioAdvanced, opusDescription, rtpPayloadBytes, sampleReports, targetBitrate, transportByteCounters } from '../apps/web/app/audio-lab/audio-engine.ts';
 
 test('Opus SDP requests mono, DTX and FEC without changing the sample-clock mapping', () => {
   const result = opusDescription({ type: 'offer',
@@ -44,4 +44,21 @@ test('recovery requires advancing RTP in both directions on the same streams', (
   assert.equal(bidirectionalAudioAdvanced(previous, counts(1, 2)), false);
   assert.equal(bidirectionalAudioAdvanced(previous, audioRtpCounts()), false);
   assert.deepEqual(audioRecoveryDelays, [0, 300, 700, 1400, 2500]);
+});
+
+
+test('upload and download retain separate transport and RTP counters', () => {
+  const sending = new Map([
+    ['transport', { id:'transport', type:'transport', bytesSent:300, bytesReceived:200 }],
+    ['audio', { type:'outbound-rtp', kind:'audio', bytesSent:180 }],
+  ]);
+  const receiving = new Map([
+    ['transport', { id:'transport', type:'transport', bytesSent:310, bytesReceived:220 }],
+    ['audio', { type:'inbound-rtp', kind:'audio', bytesReceived:160 }],
+  ]);
+  assert.deepEqual([...transportByteCounters(sending, receiving)], [
+    ['transport', { upload:310, download:220 }],
+  ]);
+  assert.deepEqual(rtpPayloadBytes(sending, receiving), { upload:180, download:160 });
+  assert.deepEqual(rtpPayloadBytes(sending), { upload:180, download:null });
 });

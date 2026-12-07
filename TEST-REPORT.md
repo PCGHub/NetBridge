@@ -132,3 +132,9 @@ The Docker worker recovered from SFU failure and released its lease on SIGTERM. 
 The local Phase 6 worker exercised configurable success, delay, failure and unknown outcomes. PostgreSQL verified one reserve and capture under concurrent invitation and reconciliation attempts, the original order UUID on every poll, maximum four automatic polls, and correct late settlement after expiry or cancellation. Revoked consent and stale evidence block dispatch. In-flight outcomes retain the hold until definitive settlement, and post-settlement presence and explicit acceptance are still required.
 
 The Docker cleanup regression, two-client LiveKit tests, type checking, optimized build, 26 workspace tests, 70 lab tests and six commercial tests passed. npm audit reported zero known vulnerabilities. The local Chromium run skipped the direct peer ICE assertion and ran the independent LiveKit SFU suite. See [Phase 8D measurements](PHASE8D-BOOTSTRAP.md#verification-notes).
+
+## Phase 9 audio and physical worksheet
+
+Disposable desktop and mobile Chromium passed authenticated worksheet access, anonymous redirect, layout, manual observation and JSON export, reload reset and blocked carrier cases. The two-client LiveKit fixture measured three join, normal recovery and impaired recovery trials. An ICE-TCP relay dropped 153 of 1,535 media frames during the impaired trials. The UDP unit fixture dropped exactly 10 of 100 Opus RTP datagrams. See [Phase 9 measurements](PHASE9-PHYSICAL.md#measurements).
+
+PostgreSQL security and concurrency, Docker worker cleanup, TypeScript, optimized build, 28 workspace tests, 70 lab tests and six commercial tests passed. npm audit reported zero known vulnerabilities. The managed local browser skipped direct peer ICE and carried LiveKit media via the controlled ICE-TCP relay.

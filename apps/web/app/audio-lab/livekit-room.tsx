@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from 'react';
 import type { LocalAudioTrack, Room, Track } from 'livekit-client';
 import { checkAudioRoom, recordAudioLab, requestAudioRoom } from './actions';
-import { audioRecoveryDelays, audioRtpCounts, bidirectionalAudioAdvanced, sampleReports, targetBitrate, transportByteCounters } from './audio-engine';
+import { audioRecoveryDelays, audioRtpCounts, bidirectionalAudioAdvanced, rtpPayloadBytes, sampleReports, targetBitrate, transportByteCounters } from './audio-engine';
 
 type Session = { stop: (message: string, save?: boolean) => void };
 
@@ -16,6 +16,9 @@ export function LiveKitRoom({ callId }: { callId: string }) {
   const [stats, setStats] = useState<ReturnType<typeof sampleReports>['sample']>();
   const [bitrate, setBitrate] = useState(16);
   const [transportBytes, setTransportBytes] = useState<number | null>(null);
+  const [receiverStats, setReceiverStats] = useState<ReturnType<typeof sampleReports>['receiver']>();
+  const [mediaTimings, setMediaTimings] = useState<Record<string, number>>();
+  const [byteDetail, setByteDetail] = useState<{ upload: number; download: number; rtpUpload: number | null; rtpDownload: number | null }>();
   const [usageStatus, setUsageStatus] = useState('');
   const [recovery, setRecovery] = useState<{ count: number; ms: number } | null>(null);
 
@@ -25,13 +28,20 @@ export function LiveKitRoom({ callId }: { callId: string }) {
     if (active.current) return;
     setBusy(true);
     setTransportBytes(null);
+    setByteDetail(undefined);
+    setMediaTimings(undefined);
+    setReceiverStats(undefined);
     setUsageStatus('');
     setStats(undefined);
     setRecovery(null);
 
     const sessionId = crypto.randomUUID();
     const started = performance.now();
+    let upload = 0;
+    let download = 0;
     let bytes = 0;
+    let initialMedia = false;
+    let initialTimings: Record<string, number> | undefined;
     let observed = false;
     let joinedOnce = false;
     let room: Room | null = null;
@@ -51,10 +61,10 @@ export function LiveKitRoom({ callId }: { callId: string }) {
     let lastMetrics = 0;
     let counts: ReturnType<typeof audioRtpCounts> | undefined;
     let previous: ReturnType<typeof sampleReports>['counters'];
-    let currentTarget = 16;
+    let currentTarget = 12;
     let goodSamples = 0;
     let measuring = false;
-    const lastCounters = new Map<string, number>();
+    const lastCounters = new Map<string, { upload: number; download: number }>();
 
     const session: Session = { stop };
     active.current = session;
@@ -168,9 +178,9 @@ export function LiveKitRoom({ callId }: { callId: string }) {
       attempts++;
       let candidate: Room | undefined;
       try {
-        await teardown.current;
-        if (!live() || attempt !== generation) return;
-        const access = await requestAudioRoom(callId);
+        const admissionStarted = performance.now();
+        const [access, sdk] = await Promise.all([requestAudioRoom(callId), import('livekit-client'), teardown.current]);
+        const admissionMs = Math.round(performance.now() - admissionStarted);
         if (!live() || attempt !== generation) return;
         if (access.status === 'ended') {
           stop(joinedOnce ? 'Invitation ended' : 'Room admission, signaling, or microphone unavailable');
@@ -179,13 +189,11 @@ export function LiveKitRoom({ callId }: { callId: string }) {
         if (access.status !== 'accepted') throw new Error('Admission unavailable');
         if (recovering) restoredAt ??= performance.now();
         setExpiry(access.expiresAt);
-        const sdk = await import('livekit-client');
-        if (!live() || attempt !== generation) return;
-        currentTarget = recovering ? 10 : 16;
+        currentTarget = recovering ? 10 : 12;
         setBitrate(currentTarget);
         candidate = new sdk.Room({
           reconnectPolicy: { nextRetryDelayInMs: ({ retryCount }) => audioRecoveryDelays[retryCount] ?? null },
-          publishDefaults: { audioPreset: { maxBitrate: currentTarget * 1000 }, dtx: true, red: true, forceStereo: false },
+          publishDefaults: { audioPreset: { maxBitrate: currentTarget * 1000 }, dtx: true, red: recovering, forceStereo: false },
         });
         const joined = candidate;
         const current = () => live() && room === joined && generation === attempt;
@@ -233,12 +241,17 @@ export function LiveKitRoom({ callId }: { callId: string }) {
           dropRoom();
           schedule();
         });
+        const signalingStarted = performance.now();
         await joined.connect(access.endpoint, access.token, { maxRetries: 0 });
+        const signalingMs = Math.round(performance.now() - signalingStarted);
+        const microphoneStarted = performance.now();
         if (!current()) return;
         const publication = await joined.localParticipant.setMicrophoneEnabled(true, { channelCount: 1 });
         if (!current()) { publication?.track?.stop(); return; }
         microphone = publication?.audioTrack;
         if (!microphone) throw new Error('Microphone unavailable');
+        if (!recovering) initialTimings = { ...access.timings, admissionMs, signalingMs,
+          microphoneMs: Math.round(performance.now() - microphoneStarted) };
         lastAdmissionCheck = Date.now();
         joinedOnce = true;
         enableAudio();
@@ -256,6 +269,8 @@ export function LiveKitRoom({ callId }: { callId: string }) {
 
     const timer = setInterval(async () => {
       if (!live() || !room || !admitted || measuring) return;
+      if (initialMedia && !recovering && performance.now() - lastMetrics < 1000 &&
+        Date.now() - lastAdmissionCheck < 5000) return;
       measuring = true;
       const sampledRoom = room;
       const attempt = generation;
@@ -269,6 +284,10 @@ export function LiveKitRoom({ callId }: { callId: string }) {
         if (!live() || room !== sampledRoom || !admitted || interruption !== observedInterruption) return;
 
         const current = audioRtpCounts(sending, receiving);
+        if (!initialMedia && initialTimings && counts && bidirectionalAudioAdvanced(counts, current)) {
+          initialMedia = true;
+          setMediaTimings({ ...initialTimings, joinToRtpMs: Math.round(performance.now() - started) });
+        }
         if (recovering && counts && restoredAt !== undefined && bidirectionalAudioAdvanced(counts, current)) {
           setRecovery({ count: ++recoveryCount, ms: Math.round(performance.now() - restoredAt) });
           recovering = false;
@@ -284,14 +303,21 @@ export function LiveKitRoom({ callId }: { callId: string }) {
         const result = sampleReports(sending, receiving, previous);
         previous = result.counters;
         setStats(result.sample);
+        setReceiverStats(result.receiver);
         for (const [id, amount] of transportByteCounters(sending, receiving)) {
-          const before = lastCounters.get(id) ?? 0;
-          bytes += amount >= before ? amount - before : amount;
+          const before = lastCounters.get(id);
+          upload += amount.upload >= (before?.upload ?? 0) ? amount.upload - (before?.upload ?? 0) : amount.upload;
+          download += amount.download >= (before?.download ?? 0) ? amount.download - (before?.download ?? 0) : amount.download;
+          bytes = upload + download;
           lastCounters.set(id, amount);
           observed = true;
         }
-        if (observed) setTransportBytes(bytes);
-        const target = recovering ? Math.min(10, targetBitrate(result.sample)) : targetBitrate(result.sample);
+        if (observed) {
+          const payload = rtpPayloadBytes(sending, receiving);
+          setTransportBytes(bytes);
+          setByteDetail({ upload, download, rtpUpload: payload.upload, rtpDownload: payload.download });
+        }
+        const target = Math.min(recovering ? 10 : 12, targetBitrate(result.sample));
         const sender = microphone?.sender;
         goodSamples = target > currentTarget ? goodSamples + 1 : 0;
         if (sender && (target < currentTarget || goodSamples >= 3)) {
@@ -326,9 +352,10 @@ export function LiveKitRoom({ callId }: { callId: string }) {
     <div ref={playback} />
     <p role="status">{status}</p>
     <p>Target bitrate {bitrate} kb/s · RTP payload {stats?.payloadKbps?.toFixed(1) ?? 'Unavailable'} kb/s</p>
-    <p>Room transport bytes {transportBytes ?? 'Unavailable'}</p>
+    <p data-byte-detail={byteDetail && JSON.stringify(byteDetail)}>Room transport bytes {transportBytes ?? 'Unavailable'}</p>
+    {mediaTimings && <p data-media-timings={JSON.stringify(mediaTimings)}>Two-way media connected in {mediaTimings.joinToRtpMs} ms</p>}
     {recovery && <p>Audio recovery {recovery.count}: {recovery.ms} ms</p>}
     {usageStatus && <p role="status">{usageStatus}</p>}
-    <p>Loss {stats?.lossPercent?.toFixed(1) ?? 'Unavailable'} · Jitter {stats?.jitterMs?.toFixed(1) ?? 'Unavailable'} ms · RTT {stats?.rttMs?.toFixed(1) ?? 'Unavailable'} ms</p>
+    <p data-audio-receiver={receiverStats && JSON.stringify(receiverStats)}>Loss {stats?.lossPercent?.toFixed(1) ?? 'Unavailable'} · Jitter {stats?.jitterMs?.toFixed(1) ?? 'Unavailable'} ms · RTT {stats?.rttMs?.toFixed(1) ?? 'Unavailable'} ms</p>
   </section>;
 }

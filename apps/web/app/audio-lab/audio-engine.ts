@@ -64,7 +64,14 @@ export function sampleReports(sending?: RTCStatsReport, receiving?: RTCStatsRepo
     lossPercent, payloadKbps,
     sendCapacityKbps: capacity === null ? null : capacity / 1000,
   };
-  return { sample, counters, transportId: transport?.id as string | undefined };
+  const codec = inbound && receiving?.get(inbound.codecId);
+  const receiver = {
+    codec: typeof codec?.mimeType === 'string' ? codec.mimeType : null,
+    fmtp: typeof codec?.sdpFmtpLine === 'string' ? codec.sdpFmtpLine : null,
+    concealedSamples: numeric(inbound?.concealedSamples),
+    fecPacketsReceived: numeric(inbound?.fecPacketsReceived),
+  };
+  return { sample, counters, receiver, transportId: transport?.id as string | undefined };
 }
 
 export function targetBitrate(sample: Sample) {
@@ -77,18 +84,26 @@ export function targetBitrate(sample: Sample) {
 }
 
 export function transportByteCounters(...reports: (RTCStatsReport | undefined)[]) {
-  const counters = new Map<string, number>();
+  const counters = new Map<string, { upload: number; download: number }>();
   for (const report of reports) {
     for (const entry of report?.values() ?? []) {
       if (entry.type !== 'transport' || typeof entry.id !== 'string') continue;
-      const sent = numeric(entry.bytesSent);
-      const received = numeric(entry.bytesReceived);
-      if (sent !== null && received !== null && sent >= 0 && received >= 0) {
-        counters.set(entry.id, Math.max(counters.get(entry.id) ?? 0, sent + received));
+      const upload = numeric(entry.bytesSent);
+      const download = numeric(entry.bytesReceived);
+      if (upload !== null && download !== null && upload >= 0 && download >= 0) {
+        const prior = counters.get(entry.id);
+        counters.set(entry.id, { upload: Math.max(prior?.upload ?? 0, upload),
+          download: Math.max(prior?.download ?? 0, download) });
       }
     }
   }
   return counters;
+}
+
+export function rtpPayloadBytes(sending?: RTCStatsReport, receiving?: RTCStatsReport) {
+  const read = (report: RTCStatsReport | undefined, direction: string, field: string) =>
+    numeric(report && [...report.values()].find(entry => entry.type === direction && entry.kind === 'audio')?.[field]);
+  return { upload: read(sending, 'outbound-rtp', 'bytesSent'), download: read(receiving, 'inbound-rtp', 'bytesReceived') };
 }
 
 export const audioRecoveryDelays = [0, 300, 700, 1400, 2500] as const;

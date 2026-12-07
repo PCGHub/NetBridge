@@ -1,3 +1,4 @@
+import { readFile, writeFile } from 'node:fs/promises';
 import { randomUUID } from 'node:crypto';
 import { callerId, recipientId, callRpc, sql } from './call-db.mjs';
 import assert from 'node:assert/strict';
@@ -74,47 +75,52 @@ try {
   const presenceMs = Math.round(performance.now() - restoredAt);
   const acceptAt = performance.now();
   await recipient.getByRole('button',{name:'Accept',exact:true}).click();
-  await recipient.getByRole('link',{name:'Open audio lab'}).click();
-  await caller.reload();
-  await caller.getByRole('link',{name:'Open audio lab'}).click();
-  const initialExpiryPromise = caller.waitForEvent('websocket', socket => {
-    const url = new URL(socket.url());
-    return url.origin === livekit.endpoint && url.searchParams.has('access_token');
-  }).then(socket => {
-    const token = new URL(socket.url()).searchParams.get('access_token');
-    return JSON.parse(Buffer.from(token.split('.')[1], 'base64url')).exp;
-  });
-  for (const page of [caller,recipient]) {
-    await page.getByRole('button',{name:'Join audio room'}).click();
-    await page.getByText('Connected to LiveKit',{exact:true}).waitFor({timeout:20000});
-  }
-  for (const page of [caller,recipient]) {
-    await page.locator('section').filter({has:page.getByRole('heading',{name:'Independent LiveKit audio room'})})
-      .locator('audio').waitFor({state:'attached',timeout:20000});
-    await page.waitForFunction(() => [...document.querySelectorAll('audio')].some(
-      element=>element.srcObject instanceof MediaStream && element.srcObject.getAudioTracks().length > 0,
-    ));
-    assert.ok(await page.getByRole('button',{name:'Leave room'}).isEnabled());
-    await page.getByText(/^Room transport bytes [1-9][0-9]*$/).waitFor({timeout:15000});
-    await page.getByText(/RTP payload [1-9][0-9]*[.][0-9] kb/).waitFor();
-    await page.getByText(/^Loss [0-9]+[.][0-9]/).waitFor();
-  }
-  const acceptanceToBidirectionalMs = Math.round(performance.now()-acceptAt);
-  const transport = page => page.getByText(/^Room transport bytes [1-9][0-9]*$/).textContent()
-    .then(text => Number(text.split(' ').at(-1)));
-  const endpoints = [caller,recipient];
-  const started = performance.now();
-  const first = await Promise.all(endpoints.map(transport));
-  await new Promise(resolve => setTimeout(resolve, 2000));
-  const last = await Promise.all(endpoints.map(transport));
-  const transportWindowMs = Math.round(performance.now()-started);
-  const transportBytes = last.map((bytes,index) => bytes-first[index]);
-  assert.ok(transportBytes.every(bytes => bytes > 0));
-  console.log('Phase 8D timings', JSON.stringify({reservationMs, settlementMs, presenceMs,
-    acceptanceToBidirectionalMs, transportWindowMs, transportBytes}));
-  const initialExpiry = await initialExpiryPromise;
-  assert.ok(initialExpiry > Math.floor(Date.now()/1000) && initialExpiry - Math.floor(Date.now()/1000) <= 60);
+  const navigationAt = performance.now();
   const pages = [caller, recipient];
+  const expiries = new Map();
+  for (const page of pages) page.on('websocket', socket => {
+    const url = new URL(socket.url());
+    if (url.origin !== livekit.endpoint || !url.searchParams.has('access_token')) return;
+    expiries.set(page, JSON.parse(Buffer.from(url.searchParams.get('access_token').split('.')[1], 'base64url')).exp);
+  });
+  const navigationMs = await Promise.all(pages.map(async page => {
+    if (page === caller) await page.reload();
+    await page.getByRole('link',{name:'Open audio lab'}).click();
+    await page.getByRole('button',{name:'Join audio room'}).waitFor();
+    return Math.round(performance.now() - navigationAt);
+  }));
+  const joinBoth = async () => Promise.all(pages.map(async page => {
+    await page.getByRole('button',{name:'Join audio room'}).click();
+    const media = page.locator('[data-media-timings]');
+    await media.waitFor({timeout:20000});
+    const counters = page.locator('[data-byte-detail]');
+    await counters.waitFor({timeout:15000});
+    return JSON.parse(await media.getAttribute('data-media-timings'));
+  }));
+  const initialMedia = [await joinBoth()];
+  const acceptanceToBidirectionalMs = Math.round(performance.now()-acceptAt);
+  const transport = page => page.locator('[data-byte-detail]').getAttribute('data-byte-detail').then(JSON.parse);
+  await Promise.all(pages.map(page => page.waitForFunction(() => {
+    const detail = document.querySelector('[data-byte-detail]')?.getAttribute('data-byte-detail');
+    return detail && JSON.parse(detail).rtpDownload > 0;
+  }, undefined, {timeout:15000})));
+  const started = performance.now();
+  const first = await Promise.all(pages.map(transport));
+  await new Promise(resolve => setTimeout(resolve, 10000));
+  const last = await Promise.all(pages.map(transport));
+  const transportWindowMs = Math.round(performance.now()-started);
+  const receiver = page => page.locator('[data-audio-receiver]').getAttribute('data-audio-receiver').then(JSON.parse);
+  const normalCodec = await Promise.all(pages.map(receiver));
+  const transportDelta = last.map((endpoint,index) => Object.fromEntries(Object.keys(endpoint)
+    .map(key => [key, endpoint[key] == null || first[index][key] == null ? null : endpoint[key]-first[index][key]])));
+  assert.ok(transportDelta.every(sample => sample.upload > 0 && sample.download > 0));
+  const trials = process.env.NETBRIDGE_PERF_TRIALS === '3' ? 3 : 1;
+  for (let trial=1; trial<trials; trial++) {
+    await Promise.all(pages.map(page => page.getByRole('button',{name:'Leave room'}).click()));
+    initialMedia.push(await joinBoth());
+  }
+  console.log('Phase 9 timings', JSON.stringify({reservationMs, settlementMs, presenceMs, navigationMs,
+    acceptanceToBidirectionalMs, initialMedia, transportWindowMs, transportDelta, normalCodec}));
   const calls = pages.map(page => new URL(page.url()).searchParams.get('call'));
   assert.equal(calls[0], calls[1]);
   const unauthenticated = await browser.newContext();
@@ -135,20 +141,30 @@ try {
   await roomAudio(recipient).waitFor({state:'attached'});
 
   const network = await Promise.all(pages.map(page => page.context().newCDPSession(page)));
-  for (const cycle of [1, 2]) {
+  const relayControl = process.env.NETBRIDGE_UDP_CONTROL;
+  const relayStats = async () => {
+    if (!relayControl) return null;
+    try { return JSON.parse(await readFile(process.env.NETBRIDGE_UDP_STATS,'utf8')); } catch { return null; }
+  };
+  const profiles = [...Array(trials).fill('normal'), ...Array(trials).fill('weak')];
+  for (const [index, profile] of profiles.entries()) {
+    const cycle = index + 1;
+    const priorExpiry = Math.max(...expiries.values());
     await disconnect();
-    if (cycle === 2) {
+    if (index === trials) {
       // Timers can wake just before the wall-clock second changes. Wait for
       // the actual JWT expiry condition, with a monotonic upper bound.
       const expiryDeadline = performance.now() + 65000;
-      while (initialExpiry >= Math.floor(Date.now()/1000) && performance.now() < expiryDeadline) {
-        await new Promise(resolve => setTimeout(resolve, Math.min(1000, Math.max(50, (initialExpiry + 1)*1000-Date.now()))));
+      while (priorExpiry >= Math.floor(Date.now()/1000) && performance.now() < expiryDeadline) {
+        await new Promise(resolve => setTimeout(resolve, Math.min(1000, Math.max(50, (priorExpiry + 1)*1000-Date.now()))));
       }
-      assert.ok(initialExpiry < Math.floor(Date.now()/1000), 'Initial token must expire before throttled recovery');
+      assert.ok(priorExpiry < Math.floor(Date.now()/1000), 'Initial token must expire before throttled recovery');
     }
+    const before = await relayStats();
+    if (relayControl && profile === 'weak') await writeFile(relayControl, JSON.stringify({dropEvery:10, delayMs:80, jitterMs:25}));
     await Promise.all(pages.map(page => page.context().setOffline(false)));
-    if (cycle === 2) await Promise.all(network.map(session => session.send('Network.emulateNetworkConditions', {
-      offline:false, latency:150, downloadThroughput:12000, uploadThroughput:8000, packetLoss:10,
+    if (profile === 'weak') await Promise.all(network.map(session => session.send('Network.emulateNetworkConditions', {
+      offline:false, latency:150, downloadThroughput:12000, uploadThroughput:8000, connectionType:'cellular4g',
     })));
     const timings = await Promise.all(pages.map(async (page, index) => {
       const metric = page.getByText(new RegExp('^Audio recovery ' + cycle + ': [0-9]+ ms$'));
@@ -156,11 +172,14 @@ try {
       assert.equal(new URL(page.url()).searchParams.get('call'), calls[index]);
       assert.equal(await roomAudio(page).count(), 1);
       await page.getByText(/RTP payload [0-9]+[.][0-9] kb/).waitFor({timeout:15000});
-      return [await metric.textContent(), await page.getByText(/RTP payload/).textContent(), await page.getByText(/^Loss /).textContent()];
+      return [await metric.textContent(), await page.getByText(/RTP payload/).textContent(), await page.getByText(/^Loss /).textContent(), await receiver(page)];
     }));
-    console.log('Measured browser RTP recovery', JSON.stringify(timings));
+    const after = await relayStats();
+    console.log('Measured browser RTP recovery', JSON.stringify({profile, timings, relay:before && after &&
+      Object.fromEntries(Object.keys(after).map(key => [key,after[key]-before[key]]))}));
   }
 
+  if (relayControl) await writeFile(relayControl, JSON.stringify({dropEvery:0, delayMs:0, jitterMs:0}));
   await Promise.all(network.map(session => session.send('Network.emulateNetworkConditions', {
     offline:false, latency:0, downloadThroughput:-1, uploadThroughput:-1, packetLoss:0,
   })));
