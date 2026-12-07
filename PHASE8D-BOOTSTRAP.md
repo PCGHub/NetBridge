@@ -1,5 +1,5 @@
-# Phase 8D — Zero-data bootstrap design
-Issue #6. Baseline 8c7172d. Design only; no provider capability or delivery is certified by this document.
+# Phase 8D — Zero-data bootstrap
+Issue #6. This phase implements and tests the disposable simulation path. Carrier capability and actual delivery remain open.
 
 ## Selected architecture
 The online caller submits an authenticated invitation. The server may eventually request carrier provisioning for an independently verified, consenting recipient, subject to trusted fresh zero-balance evidence, compatible unrestricted quote and existing Phase 6 limits. The recipient does not need IP connectivity to receive a carrier-side provisioning event if supported by the carrier. Cellular registration, coverage, compatible SIM/APN and enabled mobile data are prerequisites for subsequent cellular IP access. A web application cannot turn on mobile data, force OS background execution or guarantee push reception.
@@ -29,7 +29,7 @@ For disposable fixtures only, use a proposed 60-second connectivity observation 
 8. Physical carrier test (future separate authorization): establish known zero balance with carrier evidence, cellular registration and Wi-Fi off; verify exact bundle activation, data connectivity, authenticated presence and call acceptance independently. Record timings and failures; do not infer balance from offline status.
 
 ## External gates
-VTpass/carrier must confirm trusted balance evidence availability, offline provisioning, unrestricted bundle compatibility, delivery semantics and reconciliation. If trusted balance evidence is unavailable, automatic zero-balance sponsorship remains disabled; any alternative explicitly requested sponsorship model requires separate design and approval. Phase 5B remains blocked. No hosted migrations, live purchases, SMS, provider requests, production deployment or VoiceBridge changes. Phase 8B already tests the core synthetic settlement-to-presence separation. Additional implementation and fixture verification remain pending.
+VTpass/carrier must confirm trusted balance evidence availability, offline provisioning, unrestricted bundle compatibility, delivery semantics and reconciliation. If trusted balance evidence is unavailable, automatic zero-balance sponsorship remains disabled; any alternative explicitly requested sponsorship model requires separate design and approval. Phase 5B remains blocked. No hosted migrations, live purchases, SMS, provider requests, production deployment or VoiceBridge changes. Phase 8B established the synthetic settlement-to-presence boundary. Phase 8D exercises it with delayed and uncertain delivery.
 
 ## Frontend implementation and backend handoff
 Development commits 8476969 and f1d3c6a update the existing call panel without changing the server contract. The panel displays invitation state, simulated allocation state, independently reported recipient presence, and admission readiness. The last successful presence refresh is timestamped; offline/recovering state is explicitly stale. After an action the client requests a fresh server snapshot rather than replaying the action. Existing polling/backoff and idempotency keys remain in use.
@@ -54,5 +54,31 @@ No new browser-derived balance or eligibility inference is introduced. The UI do
 - Confirm unknown allocation warns against blind retry; no new purchase control exists.
 - Confirm action errors and subsequent refresh do not silently replay invitations.
 
-### Remaining backend work (Codex)
-Inspect actual Phase 6 local candidate and hosted baseline differences before modifying anything. Integrate configurable synthetic delivery and bounded original-reference reconciliation with the existing ledger and admission paths. Keep provider outcomes independent of authenticated presence; preserve terminal state and reconcile late delivery without reopening invitations. Add disposable regression coverage for every acceptance case above and in the acceptance matrix, including concurrency, consent revocation, expiry and real two-client audio. Report exact timings and distinguish injected restoration from carrier provisioning. Do not apply hosted migrations, bypass previous restrictions, enable purchases, send SMS, create paid services or modify VoiceBridge. CI and physical Preview acceptance are separate verification gates.
+## Disposable backend implementation
+
+The existing Phase 6 transaction validates trusted synthetic evidence and the exact quote, then delegates verified recipient, consent, cooldown and budget rules to the original reserve function. The wallet lock, idempotency key and ledger reserve remain atomic. The original allocator prohibits additional outstanding orders for a recipient across callers. Browser presence and offline status cannot supply balance evidence.
+
+Only trusted fixture configuration can choose `success`, `delay`, `failure`, or `uncertain` on a local quote. Delayed dispatch first records `pending` and schedules its first requery for 15 seconds later. Uncertain dispatch schedules its first requery after two seconds. The worker records dispatch once and uses the original simulation order UUID for all requery and settlement work. Trusted quote settings, copied to the order on reserve, determine whether a requery returns a final result and on which attempt. An unresolved poll is backed off by 2, 4, and 8 seconds before the remaining attempts. Four inconclusive polls park the order in `unknown` with its funds held. A separately reviewed definitive fixture result can use the original private settlement function even after automatic polling stops.
+
+Acceptance, cancellation and expiration release only undispatched orders. Definitive dispatched failure releases once. Definitive delivery captures once, including after consent revocation, cancellation, expiry, or wallet shutdown. Reconciliation proceeds even with spending disabled. It updates only order and ledger state. It never updates authenticated presence, invitation validity, acceptance or managed LiveKit authorization.
+
+### Phase 8E readiness
+
+The disposable backend is the basis for Phase 8E testing. Hosted acceptance still requires verified carrier balance evidence, offline-provisioning semantics, an unrestricted eligible catalogue, requery behavior, and separate approval for any physical carrier trial. LiveKit Cloud and worker activation retain their existing security review gates. This implementation remains under `supabase/local-migrations` and is excluded from hosted staging. See the [security review package](supabase/review/MANAGED-CALL-ROOMS.md).
+
+## Verification notes
+
+- Desktop and mobile-emulated Chromium exercised the existing calls, authentication and dashboard surfaces. The two-client test observed pending and delivered states with the recipient offline, checked that there was no admission link before acceptance, and joined the existing audio lab after a fresh server presence report and explicit acceptance.
+- PostgreSQL exercised unknown and stale balance, insufficient budget, revocation, quote expiry, delayed, failed and unknown delivery, bounded backoff, late capture and release, one settlement under concurrent workers, and terminal invitation enforcement. The existing browser checklist above remains the manual acceptance reference for hosted Preview.
+- Presence remains subject to the existing 40-second server freshness window. The simulator requires trusted zero-balance evidence no more than 60 seconds old and does not restore internet access. Playwright explicitly restored networking before the recipient could report fresh presence.
+
+| Measured local fixture interval | Elapsed |
+| --- | ---: |
+| Invite interaction to reserved state in the caller UI | 2.219 s |
+| First worker tick to delayed simulated settlement | 15.320 s |
+| Injected restoration to fresh authenticated presence in the recipient UI | 1.169 s |
+| Explicit accept through confirmed audio RTP in both directions | 10.000 s |
+| Normal bidirectional audio recovery | 2.258–2.377 s |
+| Throttled recovery after the initial audio token expired | 3.492–3.861 s |
+
+Initial admission includes browser navigation, both join interactions and the first usable browser stats. The delayed scenario intentionally waits 15 seconds before its first requery. Over a 2.153-second audio sample, the caller used 10,463 bytes and the recipient used 9,474 bytes of WebRTC transport, approximately 38.9 and 35.2 kb/s per endpoint. Transport totals include protocol overhead and are not carrier billing measurements.

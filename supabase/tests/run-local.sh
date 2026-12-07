@@ -72,13 +72,14 @@ sql -v cleanup_login=call_cleanup_fixture < supabase/checks/managed-call-securit
 sql < supabase/tests/managed-call-security.sql
 
 sql < supabase/tests/phase6.sql
+sql < supabase/tests/phase8d.sql
 
 sql <<'SQL'
 truncate netbridge.simulation_ledger, netbridge.simulation_orders, netbridge.call_activations,
   netbridge.vtpass_sandbox_attempts, netbridge.vtpass_acceptance_window;
 update netbridge.simulation_wallet set budget_kobo=10000;
-insert into netbridge.simulated_data_quotes(product_id,carrier,coverage,amount_kobo,expires_at)
-  values ('sim-glo-100','GLO','unrestricted',10000,clock_timestamp()+interval '5 minutes');
+insert into netbridge.simulated_data_quotes(product_id,carrier,coverage,amount_kobo,expires_at,delivery_scenario,requery_outcome)
+  values ('sim-glo-100','GLO','unrestricted',10000,clock_timestamp()+interval '5 minutes','uncertain','delivered');
 insert into netbridge.simulated_data_observations
   select id,'GLO','data_unavailable',0,clock_timestamp() from auth.users
     where id in ('00000000-0000-0000-0000-000000000002','00000000-0000-0000-0000-000000000003')
@@ -102,5 +103,15 @@ test "$(sql -Atc "select count(*) from netbridge.simulation_ledger where event='
 test "$(sql -Atc 'select count(*) from netbridge.simulation_orders')" = 1
 docker exec -i -e PGHOST=/var/run/postgresql -e PGDATABASE=postgres -e PGUSER=netbridge_worker_fixture \
   -e NETBRIDGE_SIMULATION_WORKER_ENABLED=true "$db" bash -s -- --once < scripts/run-simulation-worker.sh
+test "$(sql -Atc 'select state from netbridge.simulation_orders')" = unknown
+sql -c 'update netbridge.simulation_orders set ready_at=clock_timestamp();'
+requery() { sql -Atc 'set role netbridge_simulation_worker; select netbridge.process_communication_queue();'; }
+requery >"$output" &
+requery_first=$!
+requery >"$worker_log" &
+requery_second=$!
+wait "$requery_first"
+wait "$requery_second"
+test "$(sql -Atc "select state || ':' || call_requery_attempts from netbridge.simulation_orders")" = delivered:1
 test "$(sql -Atc "select count(*) from netbridge.simulation_ledger where event='capture' and amount_kobo=10000")" = 1
-echo 'Phase 6 concurrent invitations, duplicate delivery and budget verified'
+echo 'Concurrent invitations and original-reference reconciliation preserved one reserve and capture.'

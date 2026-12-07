@@ -16,6 +16,17 @@ create table netbridge.simulated_data_quotes (
   expires_at timestamptz not null,
   check ((product_id = 'sim-mtn-100' and carrier = 'MTN') or (product_id = 'sim-glo-100' and carrier = 'GLO'))
 );
+-- Phase 8D: trusted fixture configuration and durable simulated dispatch metadata.
+alter table netbridge.simulated_data_quotes
+  add column delivery_scenario text not null default 'success'
+    check (delivery_scenario in ('success','delay','failure','uncertain')),
+  add column requery_outcome text check (requery_outcome in ('delivered','failed')),
+  add column requery_after smallint not null default 1 check (requery_after between 1 and 4);
+alter table netbridge.simulation_orders
+  add column call_dispatched_at timestamptz,
+  add column call_requery_attempts smallint not null default 0 check (call_requery_attempts between 0 and 4),
+  add column call_requery_outcome text check (call_requery_outcome in ('delivered','failed')),
+  add column call_requery_after smallint not null default 1 check (call_requery_after between 1 and 4);
 alter table netbridge.call_activations
   add column simulation_quote_id uuid references netbridge.simulated_data_quotes(id);
 create index call_activations_simulation_quote_idx on netbridge.call_activations(simulation_quote_id);
@@ -68,13 +79,46 @@ begin
 
   begin
     allocation := netbridge.reserve_simulation(activation.recipient_id, 'call-' || activation.id::text,
-      quote.product_id, 'success');
+      quote.product_id, quote.delivery_scenario);
   exception when raise_exception then
     if sqlerrm in ('SIMULATION_DENIED','SIMULATION_LIMIT','SIMULATION_COOLDOWN') then return sqlerrm; end if;
     raise;
   end;
+  update netbridge.simulation_orders
+    set call_requery_outcome=quote.requery_outcome, call_requery_after=quote.requery_after
+    where id=allocation.id;
   update netbridge.call_activations set order_id = allocation.id, simulation_quote_id = quote.id where id = invitation;
   return 'RESERVED';
+end
+$$;
+
+-- Terminal call transitions may release only work that has not been dispatched.
+create function netbridge.release_undispatched_call_allocation(allocation uuid)
+returns void language plpgsql set search_path = pg_catalog as $$
+begin
+  if exists (select from netbridge.simulation_orders where id=allocation
+      and state in ('reserved','pending') and call_dispatched_at is null) then
+    perform netbridge.settle_simulation(allocation, 'failed');
+  end if;
+end
+$$;
+
+create or replace function netbridge.expire_call_activations()
+returns integer language plpgsql volatile security definer set search_path = pg_catalog as $$
+declare
+  activation netbridge.call_activations;
+  swept integer := 0;
+begin
+  perform 1 from netbridge.simulation_wallet where singleton for update;
+  for activation in select * from netbridge.call_activations
+    where expired_at is null and cancelled_at is null and expires_at <= clock_timestamp()
+    order by expires_at limit 100 for update
+  loop
+    update netbridge.call_activations set expired_at=clock_timestamp() where id=activation.id;
+    perform netbridge.release_undispatched_call_allocation(activation.order_id);
+    swept := swept + 1;
+  end loop;
+  return swept;
 end
 $$;
 
@@ -139,10 +183,7 @@ begin
     else
       update netbridge.call_activations set cancelled_at = clock_timestamp() where id = target;
     end if;
-    -- A genuinely reachable recipient no longer needs a queued allocation.
-    if exists (select from netbridge.simulation_orders where id = activation.order_id and state in ('reserved','pending')) then
-      perform netbridge.settle_simulation(activation.order_id, 'failed');
-    end if;
+    perform netbridge.release_undispatched_call_allocation(activation.order_id);
   else
     return 'INVALID_ACTION';
   end if;
@@ -162,16 +203,35 @@ declare
   wallet netbridge.simulation_wallet;
   order_row netbridge.simulation_orders;
   evaluated_at timestamptz;
+  call_order boolean;
 begin
   select * into strict wallet from netbridge.simulation_wallet where singleton for update;
-  if not wallet.enabled then return null; end if;
   select * into order_row from netbridge.simulation_orders
-    where state in ('reserved', 'pending') and ready_at <= clock_timestamp()
+    where ready_at <= clock_timestamp()
+      and ((call_dispatched_at is null and state in ('reserved','pending')
+        and (wallet.enabled or exists (select from netbridge.call_activations a where a.order_id=simulation_orders.id)))
+        or (call_dispatched_at is not null and state in ('pending','unknown') and call_requery_attempts < 4))
     order by ready_at, id limit 1 for update;
   if not found then return null; end if;
   evaluated_at := clock_timestamp();
-  if exists (select from netbridge.call_activations where order_id = order_row.id) and (
-    not wallet.api_enabled or wallet.communication_paused or not exists (
+
+  -- Requery the original order UUID. Reconciliation never dispatches, changes
+  -- presence, or mutates invitation state, even when delivery arrives late.
+  if order_row.call_dispatched_at is not null then
+    update netbridge.simulation_orders set call_requery_attempts=call_requery_attempts+1
+      where id=order_row.id returning * into order_row;
+    if order_row.call_requery_attempts >= order_row.call_requery_after and order_row.call_requery_outcome is not null then
+      return netbridge.settle_simulation(order_row.id, order_row.call_requery_outcome);
+    end if;
+    update netbridge.simulation_orders
+      set state='unknown', ready_at=evaluated_at + make_interval(secs => 2 ^ call_requery_attempts)
+      where id=order_row.id returning * into order_row;
+    return order_row;
+  end if;
+
+  call_order := exists (select from netbridge.call_activations where order_id=order_row.id);
+  if call_order and (
+    not wallet.enabled or not wallet.api_enabled or wallet.communication_paused or not exists (
       select from netbridge.call_activations a
       join netbridge.simulated_data_quotes q on q.id = a.simulation_quote_id
       join netbridge.simulated_data_observations d on d.user_id = a.recipient_id and d.carrier = q.carrier
@@ -191,9 +251,16 @@ begin
   ) then
     return netbridge.settle_simulation(order_row.id, 'failed');
   end if;
+  if call_order then
+    update netbridge.simulation_orders set call_dispatched_at=evaluated_at,
+      call_requery_outcome=case when scenario='delay' then coalesce(call_requery_outcome,'delivered')
+        else call_requery_outcome end
+      where id=order_row.id returning * into order_row;
+  end if;
   if order_row.scenario = 'failure' then return netbridge.settle_simulation(order_row.id, 'failed'); end if;
   if order_row.scenario = 'uncertain' then
-    update netbridge.simulation_orders set state = 'unknown' where id = order_row.id returning * into order_row;
+    update netbridge.simulation_orders set state='unknown', ready_at=evaluated_at + interval '2 seconds'
+      where id=order_row.id returning * into order_row;
     return order_row;
   end if;
   if order_row.scenario = 'delay' and order_row.state = 'reserved' then
@@ -206,4 +273,4 @@ end;
 $$;
 
 revoke all on function netbridge.simulated_call_needs_data(uuid,timestamptz),
-  netbridge.allocate_simulated_call_data(uuid) from public, anon, authenticated, service_role, netbridge_simulation_worker;
+  netbridge.allocate_simulated_call_data(uuid), netbridge.release_undispatched_call_allocation(uuid) from public, anon, authenticated, service_role, netbridge_simulation_worker;

@@ -31,8 +31,8 @@ try {
 
   await sql(`truncate netbridge.call_activations, netbridge.call_presence;
     insert into netbridge.simulated_data_observations values ('${recipientId}','MTN','data_unavailable',0,clock_timestamp());
-    insert into netbridge.simulated_data_quotes(product_id,carrier,coverage,amount_kobo,expires_at)
-      values ('sim-mtn-100','MTN','unrestricted',10000,clock_timestamp()+interval '5 minutes');`);
+    insert into netbridge.simulated_data_quotes(product_id,carrier,coverage,amount_kobo,expires_at,delivery_scenario)
+      values ('sim-mtn-100','MTN','unrestricted',10000,clock_timestamp()+interval '5 minutes','delay');`);
   await recipient.context().setOffline(true);
   await caller.goto(base + '/calls');
   await caller.getByLabel('Recipient call address').fill(recipientId);
@@ -45,9 +45,16 @@ try {
   assert.equal(await sql('select count(*) from netbridge.call_activations'), '1');
   const worker = () => sql('set role netbridge_simulation_worker; select netbridge.process_communication_queue();');
   const settlementAt = performance.now();
-  await worker();
-  const settlementMs = Math.round(performance.now() - settlementAt);
+  assert.equal(await worker(), record.order_id);
   const progress = () => caller.getByRole('region', {name:'Activation progress'});
+  await caller.reload();
+  await progress().getByText('Sponsored allocation: pending (simulation only)').waitFor();
+  await progress().getByText('Recipient presence: Unverified').waitFor();
+  assert.equal(await worker(), '');
+  const delayMs = Number(await sql("select greatest(0, ceil(extract(epoch from (ready_at-clock_timestamp()))*1000)) from netbridge.simulation_orders"));
+  await new Promise(resolve => setTimeout(resolve, delayMs));
+  assert.equal(await worker(), record.order_id);
+  const settlementMs = Math.round(performance.now() - settlementAt);
   await caller.reload();
   await progress().getByText('Sponsored allocation: delivered (simulation only)').waitFor();
   await progress().getByText('Recipient presence: Unverified').waitFor();
@@ -89,9 +96,22 @@ try {
     ));
     assert.ok(await page.getByRole('button',{name:'Leave room'}).isEnabled());
     await page.getByText(/^Room transport bytes [1-9][0-9]*$/).waitFor({timeout:15000});
+    await page.getByText(/RTP payload [1-9][0-9]*[.][0-9] kb/).waitFor();
+    await page.getByText(/^Loss [0-9]+[.][0-9]/).waitFor();
   }
-  console.log('Phase 8B timings (ms)', JSON.stringify({reservationMs, settlementMs, presenceMs,
-    acceptanceThroughTwoClientMediaMs:Math.round(performance.now()-acceptAt)}));
+  const acceptanceToBidirectionalMs = Math.round(performance.now()-acceptAt);
+  const transport = page => page.getByText(/^Room transport bytes [1-9][0-9]*$/).textContent()
+    .then(text => Number(text.split(' ').at(-1)));
+  const endpoints = [caller,recipient];
+  const started = performance.now();
+  const first = await Promise.all(endpoints.map(transport));
+  await new Promise(resolve => setTimeout(resolve, 2000));
+  const last = await Promise.all(endpoints.map(transport));
+  const transportWindowMs = Math.round(performance.now()-started);
+  const transportBytes = last.map((bytes,index) => bytes-first[index]);
+  assert.ok(transportBytes.every(bytes => bytes > 0));
+  console.log('Phase 8D timings', JSON.stringify({reservationMs, settlementMs, presenceMs,
+    acceptanceToBidirectionalMs, transportWindowMs, transportBytes}));
   const initialExpiry = await initialExpiryPromise;
   assert.ok(initialExpiry > Math.floor(Date.now()/1000) && initialExpiry - Math.floor(Date.now()/1000) <= 60);
   const pages = [caller, recipient];
