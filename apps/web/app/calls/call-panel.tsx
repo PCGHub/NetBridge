@@ -99,7 +99,9 @@ export function CallPanel({ initial }: { initial: CallState }) {
       if (action === 'invite' && result.status !== 'UNAVAILABLE') request.current = null;
       const messages: Record<string, string> = {
         OK: 'Call state updated.', DENIED: 'The call could not be updated for this account.',
-        EXPIRED: 'The invitation expired.', ALREADY_RINGING: 'An invitation is already ringing.',
+        EXPIRED: 'The invitation expired. Send a new invitation if needed.',
+        INVALID_ACTION: 'Check the recipient call address and try again.',
+        IDEMPOTENCY_CONFLICT: 'This request conflicts with an existing invitation. Check recent invitations before retrying.', ALREADY_RINGING: 'An invitation is already ringing.',
         RATE_LIMIT: 'Too many invitations. Try again in a minute.', PAUSED: 'Call activation is paused by an administrator.',
       };
       setMessage(messages[result.status] || 'Call service unavailable. Try again.');
@@ -122,7 +124,7 @@ export function CallPanel({ initial }: { initial: CallState }) {
       if (request.current?.recipient !== recipient) request.current = { recipient, key: crypto.randomUUID() };
       void change('invite', recipient, request.current.key);
     }}>
-      <h2>Mock VoiceBridge call client</h2>
+      <h2>NetBridge simulated call client</h2>
       <label>Recipient call address <input name="recipient" required maxLength={36} /></label>
       <button disabled={busy || sync !== 'synced'}>Send simulated invitation</button>
     </form>
@@ -133,14 +135,29 @@ export function CallPanel({ initial }: { initial: CallState }) {
       {call.allocation_state && ' · Simulated allocation ' + call.allocation_state}
       <section className="card" aria-label="Activation progress">
         <h3>Connectivity activation progress</h3>
+        <p className="small">{sync !== 'synced' ? 'Last known information only — waiting for server synchronization.' : 'Latest server report · simulation only'}</p>
         <ol>
           <li>Invitation: {call.state}</li>
-          <li>Data need: not verified by hosted carrier evidence</li>
-          <li>Sponsored allocation: {call.allocation_state ?? 'No recorded simulated allocation'} (simulation only)</li>
-          <li>Recipient presence: {sync !== 'synced' ? 'Last known state — synchronization required' : call.recipient_reachable ? 'Active session reported by server' : 'Unverified'}</li>
+          <li>Data need: unknown from hosted carrier evidence. Offline status is not proof of zero balance.</li>
+          <li>Sponsored allocation: {call.allocation_state ?? 'No recorded simulated allocation'} (simulation only)
+            <p className="small">{({
+              reserved: 'Simulated funds reserved; delivery not confirmed.',
+              pending: 'Simulated delivery pending; wait for settlement.',
+              unknown: 'Outcome uncertain; reconcile the original allocation before any retry.',
+              delivered: 'Simulated delivery recorded; internet connectivity is not established by this result.',
+              failed: 'Simulated allocation failed; no delivery confirmed.',
+            } as Record<string, string>)[call.allocation_state ?? ''] ?? 'Eligibility and carrier delivery cannot be inferred from this record.'}</p>
+          </li>
+          <li>Recipient presence: {sync !== 'synced' ? 'Last known state — synchronization required' : call.recipient_reachable ? 'Active session reported by server; connection type unknown' : 'Unverified — awaiting an authenticated recipient session'}</li>
           <li>Audio admission: {sync === 'synced' && call.state === 'accepted' ? 'Eligible to request admission; server checks still required' : 'Not ready'}</li>
         </ol>
-        <p className="small">Presence does not prove mobile-data balance or bundle delivery. No automatic purchase or connectivity activation is performed here.</p>
+        <p className="small">{['expired', 'cancelled', 'paused'].includes(call.state)
+          ? 'This invitation cannot proceed in its current state. A later delivery does not reopen it.'
+          : sync !== 'synced' ? 'Reconnect to refresh this invitation. No actions are replayed automatically.'
+          : call.state === 'accepted' ? 'The recipient accepted. Audio admission is checked separately.'
+          : call.recipient_reachable ? 'Waiting for explicit recipient acceptance.'
+          : 'Waiting for recipient connectivity. Coverage, mobile data settings and background app availability cannot be verified here.'}</p>
+        <p className="small">No real carrier purchase or connectivity activation is performed here.</p>
       </section>
       {call.state === 'ringing' && !call.outgoing && <button disabled={busy || sync !== 'synced'} onClick={() => void change('accept', call.id)}>Accept</button>}
       {sync === 'synced' && call.state === 'accepted' && <Link href={'/audio-lab?call=' + call.id}>Open audio lab</Link>}
