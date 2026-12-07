@@ -70,7 +70,7 @@ $$;
 select
   (select count(*) from pg_tables where schemaname = 'netbridge') as tables_with_rls,
   (select count(*) from pg_indexes where schemaname = 'netbridge') as indexes,
-  (select count(*) from pg_policies where schemaname = 'netbridge') as direct_client_policies,
+  (select count(*) from pg_policies where schemaname = 'netbridge' and roles && array['public','anon','authenticated','service_role']::name[]) as direct_client_policies,
   'PASSED' as netbridge_catalog_check;
 
 commit;

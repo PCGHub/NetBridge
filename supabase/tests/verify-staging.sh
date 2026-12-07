@@ -2,6 +2,8 @@
 set -euo pipefail
 cd "$(dirname "$0")/../.."
 
+sha256sum -c supabase/review/managed-call-rooms.sha256
+
 fixture=$(mktemp)
 stage=
 trap 'rm -f "$fixture"; if [[ -n $stage ]]; then rm -rf "$stage"; fi' EXIT

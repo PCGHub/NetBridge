@@ -70,8 +70,13 @@ try {
   await recipient.getByRole('link',{name:'Open audio lab'}).click();
   await caller.reload();
   await caller.getByRole('link',{name:'Open audio lab'}).click();
-  const credentialResponse = caller.waitForResponse(response =>
-    response.url().includes('/audio-lab?') && response.request().method() === 'POST');
+  const initialExpiryPromise = caller.waitForEvent('websocket', socket => {
+    const url = new URL(socket.url());
+    return url.origin === livekit.endpoint && url.searchParams.has('access_token');
+  }).then(socket => {
+    const token = new URL(socket.url()).searchParams.get('access_token');
+    return JSON.parse(Buffer.from(token.split('.')[1], 'base64url')).exp;
+  });
   for (const page of [caller,recipient]) {
     await page.getByRole('button',{name:'Join audio room'}).click();
     await page.getByText('Connected to LiveKit',{exact:true}).waitFor({timeout:20000});
@@ -87,10 +92,7 @@ try {
   }
   console.log('Phase 8B timings (ms)', JSON.stringify({reservationMs, settlementMs, presenceMs,
     acceptanceThroughTwoClientMediaMs:Math.round(performance.now()-acceptAt)}));
-  const credentialBody = await (await credentialResponse).text();
-  const initialToken = credentialBody.match(/"token":"([\w.-]+)"/)?.[1];
-  if (!initialToken) throw new Error('Missing initial audio token in fixture response');
-  const initialExpiry = JSON.parse(Buffer.from(initialToken.split('.')[1], 'base64url')).exp;
+  const initialExpiry = await initialExpiryPromise;
   assert.ok(initialExpiry > Math.floor(Date.now()/1000) && initialExpiry - Math.floor(Date.now()/1000) <= 60);
   const pages = [caller, recipient];
   const calls = pages.map(page => new URL(page.url()).searchParams.get('call'));

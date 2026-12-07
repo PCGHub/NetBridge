@@ -36,7 +36,7 @@ do {
       const pending = await reconcileCallRooms(livekit.service, async ids => {
         if (stopping.signal.aborted || !await lease()) throw new Error('Cleanup interrupted');
         // Reconciliation supplies only validated canonical UUIDs.
-        const result = await query(`select netbridge.terminal_call_rooms('{${ids.join(',')}}'::uuid[]);`);
+        const result = await query(`select netbridge.terminal_call_rooms('${worker}', '{${ids.join(',')}}'::uuid[]);`);
         return result ? result.split('\n') : [];
       });
       if (pending) throw new Error('Rooms pending');
