@@ -5,7 +5,7 @@ begin
 end $$;
 
 select pg_temp.ensure(
-  (select count(*) = 28 and bool_and(rowsecurity) from pg_tables where schemaname = 'netbridge'),
+  (select count(*) = 29 and bool_and(rowsecurity) from pg_tables where schemaname = 'netbridge'),
   'RLS coverage'
 );
 select pg_temp.ensure(not has_function_privilege('authenticated',

@@ -139,3 +139,22 @@ begin
     then raise exception 'unexpected call cleanup privilege'; end if;
 end
 $$;
+
+do $$
+declare
+  first uuid := gen_random_uuid();
+  second uuid := gen_random_uuid();
+begin
+  if not netbridge.claim_call_cleanup_lease(first)
+    or netbridge.claim_call_cleanup_lease(second)
+    or netbridge.claim_call_cleanup_lease(second,true)
+    or not netbridge.claim_call_cleanup_lease(first,true)
+    or not netbridge.claim_call_cleanup_lease(second)
+    or not netbridge.claim_call_cleanup_lease(second,true)
+    then raise exception 'cleanup lease exclusivity failed'; end if;
+  if has_function_privilege('authenticated','netbridge.claim_call_cleanup_lease(uuid,boolean)','EXECUTE')
+    or has_table_privilege('netbridge_call_cleanup','netbridge.call_cleanup_lease','SELECT,UPDATE')
+    or has_function_privilege('netbridge_call_cleanup','public.netbridge_claim_media_room(uuid)','EXECUTE')
+    then raise exception 'unexpected lease or provisioning privileges'; end if;
+end
+$$;

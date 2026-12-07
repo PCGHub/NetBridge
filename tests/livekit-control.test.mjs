@@ -10,6 +10,13 @@ test('room reconciliation is scoped, reports provider failures and retries next 
   const service = {
     listRooms: async () => [roomName(ended), roomName(active), 'other-product', 'netbridge-invalid']
       .map(name => ({ name })),
+    listParticipants: async () => [{identity:'participant'}],
+    removeParticipant: async (name, identity, options) => {
+      assert.equal(name, roomName(ended));
+      assert.equal(identity, 'participant');
+      assert.ok(options.revokeTokenTs > 0n);
+      throw new Error('revocation unavailable');
+    },
     deleteRoom: async name => {
       attempts.push(name);
       throw { code: attempts.length === 1 ? 'unavailable' : 'not_found' };

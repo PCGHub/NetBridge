@@ -98,3 +98,19 @@ The pinned disposable LiveKit server was configured with room auto-creation disa
 The supervised cleanup worker disconnected a connected client 2,243 ms after expiry was injected and 2,007 ms after an AAL2 administrative shutdown was requested. Previously issued room-scoped tokens were rejected after deletion. A fresh token request was denied for expired and shut-down calls after communications were resumed. A failure-injection test verified that provider failure leaves removal pending, a later sweep retries, and a database error prevents deletion. SQL tests verified that the cleanup role cannot access call rows directly or execute the simulation worker.
 
 Local TypeScript, optimized build, 26 workspace tests, 70 lab tests, six commercial tests, PostgreSQL concurrency tests and the LiveKit browser wrapper passed. npm audit reported zero known vulnerabilities. Hosted SFU replay behavior, supervised worker deployment and deletion latency remain to be verified.
+
+## Final LiveKit security integration
+
+The disposable SFU rejected both a never-created room and a deleted room with HTTP 404, `requested room does not exist`. The test decoded the replay fixture’s expiration in memory and confirmed it was still valid at the attempt. The browser run also covered authenticated desktop and mobile-emulated participants, refresh and rejoin, duplicate identity replacement, two-client cancellation, expiry, AAL2 shutdown, offline termination, unauthorized provisioning, and a provider create arriving after terminal state. The worker deleted the late room and the database continued to deny new creation claims. An unrelated room remained intact. Unit coverage injected partial revocation, deletion and database failures, and the isolated database suite verified overlapping worker lease exclusion and least privilege.
+
+| Local observation | Result |
+| --- | ---: |
+| Normal bidirectional RTP recovery | 2.145–2.359 s |
+| Throttled recovery after initial token expiry | 3.934–3.979 s |
+| Two-client cancellation | 368 ms |
+| Expiry cleanup | 2.016 s |
+| AAL2 shutdown cleanup | 596 ms |
+
+Recovery samples showed 12.5–17.7 kb/s RTP payload, 1–2 ms jitter and 0% observed loss. Browser throttling and mobile emulation do not establish physical-device performance. The managed local browser skipped the direct peer ICE assertion and exercised the two-client LiveKit path. The optimized build, TypeScript, 26 workspace tests, 70 lab tests, six commercial tests and the disposable PostgreSQL suite passed. npm audit reported zero known vulnerabilities.
+
+Hosted Cloud revocation, replay reason and worker installation remain pending. Neither managed admission nor cleanup was enabled on hosted infrastructure.

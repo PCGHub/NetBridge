@@ -1,4 +1,5 @@
 import { execFile } from 'node:child_process';
+import { randomUUID } from 'node:crypto';
 import { promisify } from 'node:util';
 import { setTimeout } from 'node:timers/promises';
 import { livekitControl, reconcileCallRooms } from '../apps/web/lib/livekit-control.mjs';
@@ -12,19 +13,52 @@ if (!livekit || process.env.NETBRIDGE_CALL_CLEANUP_ENABLED !== 'true' ||
   process.exit(1);
 }
 
+async function query(statement) {
+  const { stdout } = await exec('psql', ['-XqwAt', '-v', 'ON_ERROR_STOP=1', '-c', statement],
+    { timeout: 4000, env: { ...process.env, PGCONNECT_TIMEOUT: '3' } });
+  return stdout.trim();
+}
+
+const worker = randomUUID();
+const lease = async (release = false) =>
+  await query(`select netbridge.claim_call_cleanup_lease('${worker}', ${release});`) === 't';
+const stopping = new AbortController();
+for (const signal of ['SIGINT', 'SIGTERM']) process.on(signal, () => stopping.abort());
+let failures = 0;
+let lastHealthy = 0;
+
 do {
+  let acquired = false;
   try {
-    const pending = await reconcileCallRooms(livekit.service, async ids => {
-      // Reconciliation supplies only validated canonical UUIDs from managed room names.
-      const { stdout } = await exec('psql', ['-XqwAt', '-v', 'ON_ERROR_STOP=1', '-c',
-        `select netbridge.terminal_call_rooms('{${ids.join(',')}}'::uuid[]);`],
-        { timeout: 4000, env: { ...process.env, PGCONNECT_TIMEOUT: '3' } });
-      return stdout.trim().split('\n');
-    });
-    if (pending) throw new Error('Rooms pending');
+    acquired = await lease();
+    if (!acquired && once) throw new Error('Cleanup lease held');
+    if (acquired) {
+      const pending = await reconcileCallRooms(livekit.service, async ids => {
+        if (stopping.signal.aborted || !await lease()) throw new Error('Cleanup interrupted');
+        // Reconciliation supplies only validated canonical UUIDs.
+        const result = await query(`select netbridge.terminal_call_rooms('{${ids.join(',')}}'::uuid[]);`);
+        return result ? result.split('\n') : [];
+      });
+      if (pending) throw new Error('Rooms pending');
+      if (failures || Date.now() - lastHealthy >= 30000) {
+        console.info(JSON.stringify({ event: 'call_cleanup_health', status: 'ok' }));
+        lastHealthy = Date.now();
+      }
+    }
+    failures = 0;
   } catch {
-    console.error('Call cleanup could not confirm removal. A later sweep must retry.');
-    if (once) process.exitCode = 1;
+    if (!stopping.signal.aborted) {
+      failures++;
+      console.error(JSON.stringify({ event: 'call_cleanup_health', status: 'degraded', failures }));
+      if (once) process.exitCode = 1;
+    }
+  } finally {
+    if (acquired) {
+      try { await lease(true); } catch { /* The lease expires after an unclean shutdown. */ }
+    }
   }
-  if (!once) await setTimeout(2000);
-} while (!once);
+  if (!once && !stopping.signal.aborted) {
+    const delay = Math.min(30000, 2000 * 2 ** Math.min(failures, 4));
+    await setTimeout(delay, undefined, { signal: stopping.signal }).catch(() => {});
+  }
+} while (!once && !stopping.signal.aborted);

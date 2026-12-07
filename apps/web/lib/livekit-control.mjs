@@ -21,18 +21,37 @@ export function livekitControl() {
   return { endpoint: url.origin, key, secret, service };
 }
 
-/** @param {Pick<RoomServiceClient, 'deleteRoom'>} service @param {string} id */
+/** @param {Pick<RoomServiceClient, 'deleteRoom'|'listParticipants'|'removeParticipant'>} service @param {string} id */
 export async function deleteCallRoom(service, id) {
+  let room;
+  try { room = roomName(id); } catch { return false; }
+
+  let revocationFailures = 0;
   try {
-    await service.deleteRoom(roomName(id));
-    return true;
+    const participants = await service.listParticipants(room);
+    const revokeTokenTs = BigInt(Math.floor(Date.now() / 1000) + 1);
+    const outcomes = await Promise.allSettled(participants.map(participant =>
+      service.removeParticipant(room, participant.identity, { revokeTokenTs })));
+    revocationFailures = outcomes.filter(result => result.status === 'rejected').length;
   } catch (error) {
-    // Twirp returns not_found when a concurrent cleanup already deleted the room.
-    return error?.code === 'not_found';
+    if (error?.code === 'not_found') return true;
+    revocationFailures = 1;
   }
+
+  let removed;
+  try {
+    await service.deleteRoom(room);
+    removed = true;
+  } catch (error) {
+    removed = error?.code === 'not_found';
+  }
+  // Cloud revocation support is a provider property. Record requests, not claims
+  // that a token was invalidated. A closed room stays protected independently.
+  console.info(JSON.stringify({ event: 'call_media_cleanup', callId: id, roomRemoved: removed, revocationFailures }));
+  return removed;
 }
 
-/** @param {Pick<RoomServiceClient, 'listRooms'|'deleteRoom'>} service
+/** @param {Pick<RoomServiceClient, 'listRooms'|'deleteRoom'|'listParticipants'|'removeParticipant'>} service
  * @param {(ids: string[]) => Promise<string[]>} terminalCalls */
 export async function reconcileCallRooms(service, terminalCalls) {
   const rooms = await service.listRooms();

@@ -1,4 +1,4 @@
-import { callerId, recipientId, callRpc, useCallDatabase } from './call-db.mjs';
+import { callerId, recipientId, callRpc, sql, useCallDatabase } from './call-db.mjs';
 import http from 'node:http';
 const user = {
   id: callerId,
@@ -38,7 +38,17 @@ http.createServer(async (request, response) => {
   let code=200, data={};
   const bearer=request.headers.authorization;
   const isAdmin=bearer==='Bearer '+adminToken || bearer==='Bearer '+adminStepUpToken;
-  if (useCallDatabase && (isAdmin || bearer==='Bearer '+token)
+  if (useCallDatabase && (isAdmin || bearer==='Bearer '+token) && path==='/rest/v1/rpc/netbridge_claim_media_room') {
+    const claimId = body.call_id;
+    if (typeof claimId !== 'string' || !/^[a-f0-9-]{36}$/i.test(claimId)) {
+      code=400;
+      data={message:'Invalid fixture call ID'};
+    } else {
+      data = await sql(`set role authenticated; set request.jwt.claim.sub='${isAdmin ? recipientId : callerId}';
+        select public.netbridge_claim_media_room('${claimId}');`);
+    }
+  }
+  else if (useCallDatabase && (isAdmin || bearer==='Bearer '+token)
     && ['/rest/v1/rpc/netbridge_call_action','/rest/v1/rpc/netbridge_call_state'].includes(path)) {
     try {
       data = await callRpc(isAdmin ? recipientId : callerId,

@@ -44,9 +44,23 @@ export async function requestAudioRoom(callId: string) {
   const initial = await audioAdmission(callId);
   if (initial.status !== 'accepted') return initial;
 
+  const auth = await authClient(true);
+  const claim = await auth?.rpc('netbridge_claim_media_room', { call_id: callId });
+  if (!claim || claim.error) return { status: 'unavailable' } as const;
+  if (claim.data === 'DENIED') return { status: 'ended' } as const;
   const room = roomName(callId.toLowerCase());
   try {
-    await livekit.service.createRoom({ name: room, emptyTimeout: 60, departureTimeout: 20, maxParticipants: 2 });
+    if (claim.data === 'CREATE') {
+      await livekit.service.createRoom({ name: room, emptyTimeout: 1800, departureTimeout: 1800, maxParticipants: 2 });
+    } else if (claim.data === 'EXISTING') {
+      // Another participant may be provisioning. A missing room is never recreated.
+      let found = false;
+      for (const delay of [0, 150, 300, 600]) {
+        if (delay) await new Promise(resolve => setTimeout(resolve, delay));
+        if ((await livekit.service.listRooms([room])).length) { found = true; break; }
+      }
+      if (!found) return { status: 'unavailable' } as const;
+    } else return { status: 'unavailable' } as const;
   } catch {
     return { status: 'unavailable' } as const;
   }
