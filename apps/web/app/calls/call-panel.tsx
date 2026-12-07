@@ -18,6 +18,7 @@ export function CallPanel({ initial }: { initial: CallState }) {
   const wake = useRef<() => void>(() => {});
   const request = useRef<{ recipient: string; key: string } | null>(null);
   const revision = useRef(0);
+  const [lastSynced, setLastSynced] = useState<number | null>(null);
 
   useEffect(() => {
     let active = true;
@@ -46,6 +47,7 @@ export function CallPanel({ initial }: { initial: CallState }) {
         } else if (result.status !== 'UNAVAILABLE' && result.data) {
           setState(result.data);
           setSync('synced');
+          setLastSynced(Date.now());
           failures = 0;
         } else {
           throw new Error('State unavailable');
@@ -72,7 +74,7 @@ export function CallPanel({ initial }: { initial: CallState }) {
       clearTimeout(timer);
       setSync('offline');
     }
-    wake.current = () => { if (pending) void refresh(); };
+    wake.current = () => { void refresh(); };
     reconnect();
     window.addEventListener('online', reconnect);
     window.addEventListener('offline', disconnect);
@@ -95,7 +97,9 @@ export function CallPanel({ initial }: { initial: CallState }) {
     try {
       const result = await callAction(action, target, key);
       revision.current++;
-      if (result.data) setState(result.data);
+      if (result.data && navigator.onLine && result.status !== 'UNAVAILABLE') setState(result.data);
+      if (result.status === 'UNAUTHORIZED') setSync('unauthorized');
+      else if (navigator.onLine) setSync('recovering');
       if (action === 'invite' && result.status !== 'UNAVAILABLE') request.current = null;
       const messages: Record<string, string> = {
         OK: 'Call state updated.', DENIED: 'The call could not be updated for this account.',
@@ -116,6 +120,7 @@ export function CallPanel({ initial }: { initial: CallState }) {
 
   return <>
     <p role="status">Session synchronization: {sync === 'synced' ? 'Server state synchronized' : sync === 'offline' ? 'Offline — last known state only' : sync === 'unauthorized' ? 'Sign in again to recover' : 'Reconnecting — awaiting server state'}</p>
+    {lastSynced !== null && <p className="small">Last successful server refresh: {new Date(lastSynced).toLocaleTimeString()}</p>}
     <p className="small">Recovery refreshes existing invitations from the server. It does not replay actions, reopen expired calls or reconnect audio.</p>
     <p>Your call address <code>{state.address}</code>. Share it with a test participant.</p>
     <form className="card" onSubmit={event => {
@@ -130,8 +135,9 @@ export function CallPanel({ initial }: { initial: CallState }) {
     </form>
     {message && <p role="status">{message}</p>}
     <h2>Recent invitations</h2>
+    {state.calls.length === 0 && <p>No invitations recorded.</p>}
     <ul>{state.calls.map(call => <li key={call.id}>
-      {call.outgoing ? 'Outgoing' : 'Incoming'} · {call.state} · {call.recipient_reachable ? 'Recipient active' : 'Recipient reachability unverified'}
+      {call.outgoing ? 'Outgoing' : 'Incoming'} · {call.state} · {sync !== 'synced' ? 'Recipient presence not current' : call.recipient_reachable ? 'Recipient active' : 'Recipient reachability unverified'}
       {call.allocation_state && ' · Simulated allocation ' + call.allocation_state}
       <section className="card" aria-label="Activation progress">
         <h3>Connectivity activation progress</h3>
@@ -152,7 +158,7 @@ export function CallPanel({ initial }: { initial: CallState }) {
           <li>Audio admission: {sync === 'synced' && call.state === 'accepted' ? 'Eligible to request admission; server checks still required' : 'Not ready'}</li>
         </ol>
         <p className="small">{['expired', 'cancelled', 'paused'].includes(call.state)
-          ? 'This invitation cannot proceed in its current state. A later delivery does not reopen it.'
+          ? 'This invitation cannot proceed in its current state. Delivery alone cannot authorize admission.'
           : sync !== 'synced' ? 'Reconnect to refresh this invitation. No actions are replayed automatically.'
           : call.state === 'accepted' ? 'The recipient accepted. Audio admission is checked separately.'
           : call.recipient_reachable ? 'Waiting for explicit recipient acceptance.'
