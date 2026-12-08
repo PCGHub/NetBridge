@@ -5,7 +5,17 @@ On 2026-12-08, Vercel deployment dpl_6WUomudBA57mvipenwsAGkA8SHDL was READY, non
 Push CI 47992544453 and PR CI 47992552636 passed all verification steps. PR #1 remains open and unmerged.
 Preview environment metadata confirms Auth URL/publishable key, app origin, simulation and sponsorship switch names, sandbox provider credential names and LiveKit credential names. Values were not decrypted or verified. No managed activation or cleanup enablement variables were listed. Metadata alone does not prove runtime safety or credential validity. No configuration changes made.
 
-## 11B–11E operator acceptance (pending)
+## Confirmed operator acceptance
+
+The project owner reported hosted authentication **8/8** and Phase 11 **9/9**
+on accepted commit `c24b0c7577090f3a87961b077a3752eadc7558c8`. Administrator
+controls and Financial controls both passed. The owner reported no final
+observations and confirmed the protected Vercel Preview. These are operator
+results, distinct from CI and disposable browser tests.
+
+[Accepted protected Preview deployment](https://vercel.com/pcgrowthhub-2263s-projects/pcgh-netbridge/4y5bufcedQZ2V36NYr4zh5KazWFD)
+
+## 11B–11E regression checklist
 Use the immutable baseline above, authorized Vercel access and existing confirmed test accounts. Record commit, date, device/browser and pass/fail/blocked for each case. Do not record credentials, tokens, phone numbers or personal data.
 1. Regular account: sign in, refresh, verify session and own dashboard, sign out and confirm protected route redirects. New registration/email delivery remains a separate test if authorized.
 2. Regular account: /admin and /admin/commercial must deny access. Administrator: verify MFA step-up then access both pages.
@@ -17,7 +27,7 @@ Use the immutable baseline above, authorized Vercel access and existing confirme
 
 ## 11F release gate
 Baseline CI confirms npm install/audit, typecheck, workspace/lab/commercial tests, disposable PostgreSQL, Docker cleanup, build and LiveKit browser wrapper. Optional Phase 10 load measurements are reported in PHASE10-COMMERCIAL.md, not rerun in this review.
-Protected hosted application acceptance remains pending operator evidence. Record any failures; fix on development branch and repeat relevant CI and acceptance on the exact new build.
+The operator accepted the follow-up baseline above. Repeat relevant checks on any release candidate before expanding access.
 Do not enable sponsorship, hosted migrations, managed audio, SMS, worker deployment, paid infrastructure or production. Prior blocked migration remains blocked. Physical carrier proof and actual pricing are separate outstanding gates. Phase 12 requires separate explicit approval.
 
 ## Administrator and Financial controls follow-up

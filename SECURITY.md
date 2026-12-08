@@ -1,15 +1,27 @@
-# Security constraints
+# NetBridge security
 
-- Real data purchase API is hard-disabled (`503`), not merely UI-hidden.
-- No credentials included; `.env*` ignored apart from `.env.example`.
-- Database schema revoked from `anon` and `authenticated`, with RLS enabled; **no user self-service access policies are ready**.
-- No real MSISDN ownership confirmation, rate limits, role management, admin kill switch, webhook signature validation or production financial invariants are implemented yet.
-- Provider simulator is in-memory, nonpersistent and unsuitable for concurrent/persistent funds accounting.
-- The provider/webhook endpoints do not accept orders or callbacks until implemented securely.
-- Do not launch real sponsorship before a security review and explicit authorization.
+- Auth verifies the Supabase identity on the server. Administrative operations
+  require confirmed email, administrator app metadata and AAL2. Password
+  recovery binds a short-lived marker to the verified session and steps up
+  with the enrolled factor where required.
+- Private database tables enforce RLS and deny direct browser access.
+  Narrow authenticated RPCs expose account-scoped reads and explicitly
+  authorized operations. Disposable tests verify cross-account and worker
+  isolation. Hosted deployment of local-only migrations requires review.
+- Reservation HTTP requests enforce exact origin, a bounded input and a
+  constrained product set. SQL enforces verified ownership, consent expiry
+  and revocation, persistent rate limits, caps, cooldowns, and idempotency.
+  The wallet lock serializes reserves and settlement. Uncertain outcomes
+  retain their hold and use bounded reconciliation of the original reference.
+- Emergency simulation shutdown requires AAL2 and disables the wallet,
+  reservation API and call activation. Vercel application deployment markers
+  block reservation writes and VTpass sandbox purchase and requery routes.
+  Direct database RPCs depend on the independently configured database flags.
+- VTpass configuration accepts the sandbox origin only. The public webhook
+  remains disabled because provider signature validation is not configured.
+  Laboratory HMAC tests do not protect a public endpoint.
+- Server credentials belong in scoped secret bindings. Keep tokens, credentials,
+  phone numbers and raw provider payloads out of logs, tests and issue reports.
 
-## Consolidation controls
-
-The database simulation uses owner-only SQL routines and RLS on every table. A single wallet row serializes reservation and settlement. The durable queue excludes unknown orders from automatic processing, and a unique settlement index prevents both capture and release from being recorded for one reservation. The HTTP sponsorship and webhook endpoints remain disabled.
-
-The account routes verify identity server-side and use HTTP-only cookies. The protected admin route requires verified email, server-controlled app metadata and AAL2. Hosted Supabase authentication, admin MFA enrollment, rate limits, provider signatures, persistent abuse monitoring and delegated consent are still pending. The example HMAC and replay tests under `labs/security` use synthetic inputs and do not protect any public endpoint.
+See [Phase 12 release evidence](PHASE12-FINAL-REPORT.md) for hosted and carrier
+gates, and [the incident runbook](PHASE12-OPERATIONS.md) for response procedures.

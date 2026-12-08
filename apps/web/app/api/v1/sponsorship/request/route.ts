@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 import { authClient } from '../../../../../lib/auth';
 import { authConfig } from '../../../../../lib/auth-config';
+import { financialWritesBlocked } from '../../../../../lib/financial-write-policy';
 
 const statuses = {
   ACCEPTED: 202,
@@ -50,7 +51,7 @@ async function productFrom(request: Request) {
 
 export async function POST(request: Request) {
   const config = authConfig();
-  if (process.env.NETBRIDGE_SIMULATION_ONLY !== 'true'
+  if (financialWritesBlocked() || process.env.NETBRIDGE_SIMULATION_ONLY !== 'true'
     || process.env.NETBRIDGE_ENABLE_SPONSORSHIP_WRITES !== 'true' || !config) {
     return failure('SPONSORSHIP_DISABLED', 503);
   }

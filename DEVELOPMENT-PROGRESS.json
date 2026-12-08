@@ -1,11 +1,11 @@
 {
   "branch": "feat/netbridge-foundation",
-  "baseline": "315589fa10b983a6d1693330b209da6a8a05a300",
+  "baseline": "c24b0c7577090f3a87961b077a3752eadc7558c8",
   "pullRequest": "https://github.com/PCGHub/NetBridge/pull/1",
-  "checkpoint": "Phase 6 automatic allocation verified in disposable PostgreSQL",
+  "checkpoint": "Phase 12 protected Preview release candidate",
   "phases": {
     "1": "in progress",
-    "2": "fixture-verified account flows and administrator TOTP; hosted acceptance pending",
+    "2": "Hosted Auth acceptance 8/8 per operator on accepted baseline",
     "3": "locally verified incoming-call simulation reservations, expiry and release",
     "4": "locally verified browser probe and offline recovery",
     "5": "Hosted catalogue passed per owner; Phase 5B consent and cap verified locally; hosted rollout and acceptance pending",
@@ -13,9 +13,9 @@
     "7": "local two-browser LiveKit verified; managed direct loopback ICE blocked",
     "8": "locally verified AAL2 operations and emergency shutdown",
     "9": "physical verification pending",
-    "10": "locally verified endpoint usage and simulated debit dashboard; billing pending",
-    "11": "hosted verification pending",
-    "12": "integrated local mock client; external VoiceBridge integration pending"
+    "10": "Commercial model and six forecast scenarios plus disposable load benchmark; provider pricing and billing pending",
+    "11": "Hosted acceptance 9/9 per operator on accepted baseline",
+    "12": "Release candidate for protected Preview; production and external VoiceBridge integration deferred"
   },
   "completed": [
     "Received and inspected all nine prototype archives",
@@ -79,5 +79,6 @@
     "advisorStatus": "PR comment verifies advisor refresh and zero missing foreign-key indexes; four authenticated RPC warnings to review",
     "authStatus": "Local auth, consent and device fixtures passed; hosted SMTP, TOTP and SMS pending",
     "previewStatus": "Pending independent Vercel project access"
-  }
+  },
+  "releaseEvidence": "PHASE12-FINAL-REPORT.md"
 }

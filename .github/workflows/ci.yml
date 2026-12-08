@@ -22,4 +22,5 @@ jobs:
       - run: bash supabase/tests/run-local.sh
       - run: bash tests/docker/call-cleanup.sh
       - run: npm run build
+      - run: bash tests/browser/check-preview-lockdown.sh
       - run: NETBRIDGE_CHROMIUM=/usr/bin/google-chrome bash tests/browser/run-livekit.sh

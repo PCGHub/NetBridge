@@ -1,5 +1,10 @@
 # PCGH NetBridge recovery
 
+Current handoff: [Phase 12 release candidate and evidence](PHASE12-FINAL-REPORT.md).
+The owner accepted Auth 8/8 and Phase 11 9/9 on `c24b0c7577090f3a87961b077a3752eadc7558c8`.
+Treat the earlier checkpoints below as history. The next authorized step is
+read-only protected Preview acceptance of the release candidate.
+
 - Repository https://github.com/PCGHub/NetBridge
 - Branch https://github.com/PCGHub/NetBridge/tree/feat/netbridge-foundation
 - Draft PR https://github.com/PCGHub/NetBridge/pull/1

@@ -1,6 +1,7 @@
 'use server';
 
 import { redirect } from 'next/navigation';
+import { financialWritesBlocked } from '../../../lib/financial-write-policy';
 import { isApprovedAirtelQuote, reference, validVariation } from '../../../lib/vtpass/adapter';
 import { submitPurchase, verifyPurchase } from '../../../lib/vtpass/acceptance';
 import { acceptanceGateway, purchasesEnabled, sandboxAdmin, sandboxConsent, sandboxProvider } from '../../../lib/vtpass/server';
@@ -41,6 +42,7 @@ export async function buySandboxBundle(form: FormData) {
 }
 
 export async function requerySandboxBundle(form: FormData) {
+  if (financialWritesBlocked()) result('DISABLED');
   const actor = await sandboxAdmin();
   const target = form.get('orderId');
   if (!actor || typeof target !== 'string' || !uuid.test(target)) result('INVALID');

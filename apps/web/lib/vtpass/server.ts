@@ -1,6 +1,7 @@
 import 'server-only';
 import { createClient } from '@supabase/supabase-js';
 import { authClient } from '../auth';
+import { financialWritesBlocked } from '../financial-write-policy';
 import { VtpassSandbox } from './adapter';
 
 export function sandboxProvider() {
@@ -40,7 +41,7 @@ export function acceptanceGateway(actor: string) {
 }
 
 export function purchasesEnabled() {
-  return process.env.NETBRIDGE_SIMULATION_ONLY === 'true' && process.env.NETBRIDGE_ENABLE_VTPASS_SANDBOX_WRITES === 'true';
+  return !financialWritesBlocked() && process.env.NETBRIDGE_SIMULATION_ONLY === 'true' && process.env.NETBRIDGE_ENABLE_VTPASS_SANDBOX_WRITES === 'true';
 }
 
 export interface SandboxConsent {

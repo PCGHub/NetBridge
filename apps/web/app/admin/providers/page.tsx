@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import Link from 'next/link';
 import { requireAdmin } from '../../../lib/admin-auth';
+import { financialWritesBlocked } from '../../../lib/financial-write-policy';
 import { sandboxConsent, sandboxProvider, acceptanceGateway, purchasesEnabled } from '../../../lib/vtpass/server';
 import { buySandboxBundle, changeSandboxConsent, requerySandboxBundle } from './actions';
 import { isApprovedAirtelQuote, type Bundle } from '../../../lib/vtpass/adapter';
@@ -110,7 +111,7 @@ export default async function ProviderDiagnostics({ searchParams }: { searchPara
     {Array.isArray(history?.orders) && history.orders.length ? <ul>{history.orders.map((order: Attempt) =>
       <li key={order.id}>
         {order.product_id} · {currency.format(order.amount_kobo / 100)} · {order.outcome}
-        {['unknown', 'pending'].includes(order.outcome) && order.requeries < 8 && <form action={requerySandboxBundle}>
+        {!financialWritesBlocked() && ['unknown', 'pending'].includes(order.outcome) && order.requeries < 8 && <form action={requerySandboxBundle}>
           <input type="hidden" name="orderId" value={order.id} /><button>Verify original request</button>
         </form>}
       </li>,
