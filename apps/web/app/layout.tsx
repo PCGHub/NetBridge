@@ -5,12 +5,12 @@ import { logout } from './account/actions';
 import './style.css';
 export const metadata: Metadata = {title:'PCGH NetBridge | Connectivity Laboratory',description:'Independent sponsored-data simulation and connectivity diagnostics'};
 const workspace = [['/','⌂','Home'],['/dashboard','▤','Dashboard'],['/calls','☎','Calls'],['/dashboard#connectivity','◉','Connectivity diagnostics'],['/#sponsorship','◇','Sponsored data'],['/audio-lab','♫','Audio laboratory'],['/physical-tests','✓','Physical tests']];
-const administration = [['/admin','▣','Admin overview'],['/admin#financial-controls','◇','Financial controls'],['/admin/providers','▤','Provider diagnostics'],['/admin/allocation','◇','Allocation laboratory'],['/admin/commercial','▤','Commercial laboratory'],['/admin/mfa','⚙','Administrator MFA']];
+const administration = [['/admin','▣','Admin overview'],['/admin/financial','◇','Financial controls'],['/admin/providers','▤','Provider diagnostics'],['/admin/allocation','◇','Allocation laboratory'],['/admin/commercial','▤','Commercial laboratory'],['/admin/mfa','⚙','Administrator MFA']];
 function Navigation({admin,signedIn,label}:{admin:boolean;signedIn:boolean;label:string}) {
  return <nav aria-label={label}>
  <div className="nav-heading">User workspace</div>
  {workspace.map(([href,icon,name])=><Link key={href} href={href}><span aria-hidden="true">{icon}</span>{name}</Link>)}
- {admin && <><div className="nav-heading">Administration</div>{administration.map(([href,icon,name])=><Link key={href} href={href}><span aria-hidden="true">{icon}</span>{name}</Link>)}</>}
+ {admin && <><div className="nav-heading">Administration</div>{administration.map(([href,icon,name])=><Link key={href} href={href} prefetch={false}><span aria-hidden="true">{icon}</span>{name}</Link>)}</>}
  <div className="nav-heading">Account</div>
  <Link href={signedIn?'/dashboard':'/account'}><span aria-hidden="true">⚙</span>{signedIn?'My account':'Sign in / register'}</Link>
  {signedIn && <form action={logout}><button className="nav-signout">Sign out</button></form>}

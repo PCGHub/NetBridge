@@ -1,21 +1,12 @@
 'use server';
 
 import { redirect } from 'next/navigation';
-import { authClient } from '../../../lib/auth';
+import { adminDestination, requireAdminIdentity } from '../../../lib/admin-auth';
 
 type Enrollment = { id: string; secret: string; error?: never } | { error: string };
 
-async function adminClient() {
-  const auth = await authClient(true);
-  const identity = await auth?.auth.getUser();
-  const user = identity?.data.user;
-  if (!auth || !user?.email_confirmed_at) redirect('/account');
-  if (user.app_metadata.role !== 'admin') redirect('/dashboard');
-  return auth;
-}
-
 export async function enrollTotp(): Promise<Enrollment> {
-  const auth = await adminClient();
+  const { auth } = await requireAdminIdentity(true);
   const { data, error } = await auth.auth.mfa.listFactors();
   if (error || !data) return { error: 'Could not check existing factors.' };
   if (data.all.some(factor => factor.status === 'verified')) {
@@ -31,7 +22,7 @@ export async function enrollTotp(): Promise<Enrollment> {
 }
 
 export async function verifyTotp(_previous: string | null, form: FormData): Promise<string | null> {
-  const auth = await adminClient();
+  const { auth } = await requireAdminIdentity(true);
   const id = form.get('factorId');
   const code = form.get('code');
   if (typeof id !== 'string' || !/^[0-9a-f-]{36}$/i.test(id)
@@ -42,5 +33,5 @@ export async function verifyTotp(_previous: string | null, form: FormData): Prom
   }
   const result = await auth.auth.mfa.challengeAndVerify({ factorId: id, code });
   if (result.error) return 'Verification failed. Enter a current code.';
-  redirect('/admin');
+  redirect(adminDestination(form.get('next')));
 }

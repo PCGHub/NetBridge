@@ -1,6 +1,5 @@
 import Link from 'next/link';
-import { redirect } from 'next/navigation';
-import { authClient } from '../../../lib/auth';
+import { requireAdmin } from '../../../lib/admin-auth';
 
 export const dynamic = 'force-dynamic';
 
@@ -21,13 +20,7 @@ const scenarios = [
 const money = (kobo: number) => new Intl.NumberFormat('en-NG',{style:'currency',currency:'NGN'}).format(kobo/100);
 
 export default async function AllocationLab({searchParams}:{searchParams:Promise<{scenario?:string}>}) {
-  const auth = await authClient();
-  if (!auth) redirect('/account');
-  const {data:{user}} = await auth.auth.getUser();
-  if (!user?.email_confirmed_at) redirect('/account');
-  if (user.app_metadata.role !== 'admin') redirect('/dashboard');
-  const {data} = await auth.auth.mfa.getAuthenticatorAssuranceLevel();
-  if (data?.currentLevel !== 'aal2') redirect('/admin/mfa');
+  await requireAdmin('/admin');
   const {scenario} = await searchParams;
   const selected = scenarios.find(s=>s.id===scenario);
   return <main>

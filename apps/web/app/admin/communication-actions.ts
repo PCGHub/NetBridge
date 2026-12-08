@@ -1,12 +1,12 @@
 'use server';
 
 import { redirect } from 'next/navigation';
-import { authClient } from '../../lib/auth';
+import { requireAdmin } from '../../lib/admin-auth';
 
 export async function shutDownSimulation() {
-  const auth = await authClient(true);
-  const identity = await auth?.auth.getUser();
-  if (!auth || identity?.data.user?.app_metadata.role !== 'admin') redirect('/dashboard');
+  const { auth } = await requireAdmin('/admin/financial', true);
   const { data, error } = await auth.rpc('netbridge_communication_operations', { shutdown: true });
-  redirect('/admin?shutdown=' + (error || !data ? 'failed' : 'done'));
+  const stopped = !error && data?.communicationsPaused === true
+    && data.walletEnabled === false && data.reservationEnabled === false;
+  redirect('/admin/financial?shutdown=' + (stopped ? 'done' : 'failed'));
 }

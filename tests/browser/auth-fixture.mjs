@@ -110,7 +110,10 @@ http.createServer(async (request, response) => {
   }
   else if(path==='/user' && isAdmin) data=admin;
   else if(path==='/user' && bearer==='Bearer '+token) data=user;
-  else if(path==='/token' && body.email===admin.email && body.password==='fixture-password') data=sessionFor(admin,adminToken);
+  else if(path==='/token' && body.email===admin.email && body.password==='fixture-password') {
+    walletEnabled=true;
+    data=sessionFor(admin,adminToken);
+  }
   else if(path==='/factors' && isAdmin && body.factor_type==='totp') {
     admin.factors=[{id:factorId,status:'unverified',factor_type:'totp'}];
     data={id:factorId,type:'totp',totp:{secret:'FIXTURESETUPKEY'}};
@@ -124,6 +127,9 @@ http.createServer(async (request, response) => {
     simulation:true, recipientVerified:true, eligible:true,
     allocations:[{id:'fixture-order',product_id:'sim-mtn-100',state:'delivered',amount_kobo:10000}],
   };
+  else if(path==='/rest/v1/rpc/netbridge_simulation_account_summary' && bearer==='Bearer '+adminStepUpToken) {
+    data={simulation:true,allocations:[{id:'admin-fixture-order',product_id:'fixture-admin-bundle',state:'unknown',amount_kobo:4999}]};
+  }
   else if(path==='/rest/v1/rpc/netbridge_recipient_controls' && bearer==='Bearer '+token) {
     data={verifiedNumbers:[{id:numberId,lastFour:'4567'}],consent,devices};
   }
@@ -158,8 +164,8 @@ http.createServer(async (request, response) => {
   }
   else if(path==='/rest/v1/rpc/netbridge_communication_operations' && bearer==='Bearer '+adminStepUpToken) {
     if (body.shutdown) walletEnabled=false;
-    data={walletEnabled,reservationEnabled:walletEnabled,ringing:0,unknownAllocations:0,
-      labSessions:labBytes?1:0,labTransportBytes:labBytes,labDurationMs:1000,simulatedCapturedKobo:0};
+    data={communicationsPaused:!walletEnabled,walletEnabled,reservationEnabled:walletEnabled,ringing:0,unknownAllocations:2,
+      labSessions:labBytes?1:0,labTransportBytes:labBytes,labDurationMs:1000,simulatedCapturedKobo:12345};
   }
   else if(path==='/rest/v1/rpc/netbridge_request_simulation' && request.headers.authorization==='Bearer '+token) {
     data=body.idempotency_key && body.product_id

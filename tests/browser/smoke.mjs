@@ -20,8 +20,10 @@ try {
     await page.getByText('NetBridge reachable',{exact:true}).waitFor({timeout:5000});
     const anon=await page.request.get(base+'/api/v1/account');
     assert.equal(anon.status(),401);
-    await page.goto(base+'/admin/commercial');
-    assert.equal(new URL(page.url()).pathname,'/account');
+    for (const route of ['/admin', '/admin/financial', '/admin/commercial']) {
+      await page.goto(base+route);
+      assert.equal(new URL(page.url()).pathname,'/account');
+    }
     await page.goto(base+'/physical-tests');
     assert.equal(new URL(page.url()).pathname,'/account');
     await page.goto(base+'/dashboard');
@@ -100,8 +102,10 @@ try {
     } else {
       console.log('Loopback media check skipped because ICE is unavailable in this browser runtime.');
     }
-    await page.goto(base+'/admin/commercial');
-    assert.equal(new URL(page.url()).pathname,'/dashboard');
+    for (const route of ['/admin', '/admin/financial', '/admin/commercial']) {
+      await page.goto(base+route);
+      assert.equal(new URL(page.url()).pathname,'/dashboard');
+    }
     await page.goto(base+'/admin/providers');
     assert.equal(new URL(page.url()).pathname,'/dashboard');
     await page.getByRole('main').getByRole('button',{name:'Sign out'}).click();
@@ -120,8 +124,10 @@ try {
     await page.getByLabel('Password',{exact:true}).fill('fixture-password');
     await page.getByRole('button',{name:'Sign in',exact:true}).click();
     await page.getByRole('heading',{name:'Account dashboard'}).waitFor();
-    await page.goto(base+'/admin/commercial');
-    assert.equal(new URL(page.url()).pathname,'/admin/mfa');
+    for (const route of ['/admin/commercial', '/admin', '/admin/financial']) {
+      await page.goto(base+route);
+      assert.equal(new URL(page.url()).pathname,'/admin/mfa');
+    }
     await page.getByRole('heading',{name:'Administrator verification'}).waitFor();
     if (viewport.width > 500) {
       await page.getByRole('button',{name:'Set up authenticator'}).click();
@@ -139,8 +145,14 @@ try {
       await page.getByLabel('Authenticator code').fill('123456');
       await page.getByRole('button',{name:'Verify'}).click();
     }
-    await page.getByRole('heading',{name:'Administration',exact:true}).waitFor();
+    await page.getByRole('heading',{name:'Financial controls',exact:true}).waitFor();
+    assert.equal(new URL(page.url()).pathname,'/admin/financial');
     await page.reload();
+    await page.getByRole('heading',{name:'Financial controls',exact:true}).waitFor();
+    const nav = page.getByRole('navigation', {name: viewport.width > 500 ? 'Main navigation' : 'Mobile navigation'});
+    if (viewport.width < 500) await page.getByText('Menu',{exact:true}).click();
+    await nav.getByRole('link',{name:'Admin overview'}).click();
+    if (viewport.width < 500 && await nav.isVisible()) await page.getByText('Menu',{exact:true}).click();
     await page.getByRole('heading',{name:'Administration',exact:true}).waitFor();
     await page.goto(base+'/admin/commercial');
     await page.getByRole('heading',{name:'Commercial planning laboratory'}).waitFor();
@@ -176,8 +188,21 @@ try {
     assert.equal(await page.getByRole('button',{name:'Submit capped sandbox test'}).count(),0);
     await page.getByRole('link',{name:'Administration',exact:true}).last().click();
     await page.getByRole('heading',{name:'Usage over the last 30 days'}).waitFor();
-    await page.getByRole('button',{name:'Pause calls and disable simulation wallet'}).click();
-    await page.getByText('Call activation, simulation wallet and reservation API disabled.').waitFor();
+    if (viewport.width < 500 && !await nav.isVisible()) await page.getByText('Menu',{exact:true}).click();
+    await nav.getByRole('link',{name:'Financial controls'}).click();
+    if (viewport.width < 500 && await nav.isVisible()) await page.getByText('Menu',{exact:true}).click();
+    await page.getByRole('heading',{name:'Financial controls'}).waitFor();
+    assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);
+    await page.getByText('12,345 kobo',{exact:true}).waitFor();
+    await page.getByText('fixture-admin-bundle · unknown · 4,999 kobo',{exact:true}).waitFor();
+    await page.getByText('VTpass sandbox application write switch disabled.',{exact:true}).waitFor();
+    const controls = page.getByRole('heading',{name:'Emergency simulation shutdown'}).locator('..');
+    assert.equal(await controls.getByText('Enabled',{exact:true}).count(),3);
+    await controls.getByRole('button',{name:'Pause calls and disable simulation wallet'}).click();
+    await page.getByRole('status').getByText('Call activation, simulation wallet and reservation API disabled.').waitFor();
+    assert.equal(await controls.getByText('Disabled',{exact:true}).count(),3);
+    await page.reload();
+    assert.equal(await controls.getByText('Disabled',{exact:true}).count(),3);
     assert.deepEqual(errors,[]);
     await context.close();
     console.log(viewport.width, 'browser, offline recovery and mock auth checks passed');

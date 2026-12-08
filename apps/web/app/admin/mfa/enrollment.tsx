@@ -3,7 +3,7 @@
 import { useActionState } from 'react';
 import { enrollTotp, verifyTotp } from './actions';
 
-export function Enrollment() {
+export function Enrollment({ next }: { next: string }) {
   const [enrollment, enroll, pending] = useActionState(async () => enrollTotp(), null);
   return <>
     <form action={enroll}>
@@ -13,17 +13,19 @@ export function Enrollment() {
     {enrollment && 'secret' in enrollment && <>
       <p>Add this setup key to your authenticator app. Store it securely.</p>
       <p><code>{enrollment.secret}</code></p>
-      <VerifyForm factors={[{ id: enrollment.id, label: '' }]} enrolling />
+      <VerifyForm next={next} factors={[{ id: enrollment.id, label: '' }]} enrolling />
     </>}
   </>;
 }
 
-export function VerifyForm({ factors, enrolling = false }: {
+export function VerifyForm({ factors, next, enrolling = false }: {
   factors: { id: string; label: string }[];
+  next: string;
   enrolling?: boolean;
 }) {
   const [error, verify, pending] = useActionState(verifyTotp, null);
   return <form className="card" action={verify}>
+    <input type="hidden" name="next" value={next} />
     {error && <p role="alert">{error}</p>}
     {enrolling ? <input type="hidden" name="factorId" value={factors[0].id} /> :
       <label>Authenticator <select name="factorId">{factors.map(factor =>

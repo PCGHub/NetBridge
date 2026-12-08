@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import Link from 'next/link';
-import { redirect } from 'next/navigation';
-import { sandboxAdmin, sandboxConsent, sandboxProvider, acceptanceGateway, purchasesEnabled } from '../../../lib/vtpass/server';
+import { requireAdmin } from '../../../lib/admin-auth';
+import { sandboxConsent, sandboxProvider, acceptanceGateway, purchasesEnabled } from '../../../lib/vtpass/server';
 import { buySandboxBundle, changeSandboxConsent, requerySandboxBundle } from './actions';
 import { isApprovedAirtelQuote, type Bundle } from '../../../lib/vtpass/adapter';
 
@@ -32,10 +32,9 @@ interface Attempt {
 }
 
 export default async function ProviderDiagnostics({ searchParams }: { searchParams: Promise<{ result?: string }> }) {
-  const actor = await sandboxAdmin();
-  if (!actor) redirect('/admin');
+  const { user } = await requireAdmin('/admin');
   const provider = sandboxProvider();
-  const gateway = acceptanceGateway(actor);
+  const gateway = acceptanceGateway(user.id);
   const writable = !!gateway && purchasesEnabled();
   const consent = await sandboxConsent('review');
   const { result } = await searchParams;

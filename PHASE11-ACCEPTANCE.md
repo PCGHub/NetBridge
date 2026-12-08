@@ -19,3 +19,35 @@ Use the immutable baseline above, authorized Vercel access and existing confirme
 Baseline CI confirms npm install/audit, typecheck, workspace/lab/commercial tests, disposable PostgreSQL, Docker cleanup, build and LiveKit browser wrapper. Optional Phase 10 load measurements are reported in PHASE10-COMMERCIAL.md, not rerun in this review.
 Protected hosted application acceptance remains pending operator evidence. Record any failures; fix on development branch and repeat relevant CI and acceptance on the exact new build.
 Do not enable sponsorship, hosted migrations, managed audio, SMS, worker deployment, paid infrastructure or production. Prior blocked migration remains blocked. Physical carrier proof and actual pricing are separate outstanding gates. Phase 12 requires separate explicit approval.
+
+## Administrator and Financial controls follow-up
+
+The previous sidebar target, `/admin#financial-controls`, had no matching section.
+Use `/admin` for operational status and `/admin/financial` for simulation financial controls.
+
+The source redirect chain is session refresh in the proxy (no redirect), then
+account confirmation, server-controlled administrator role, and current AAL2.
+The dashboard redirect is the role-denial branch. The layout only displays
+navigation and can outlive the authentication state used to render it.
+The reported hosted redirect could not be reproduced with a fresh authenticated
+AAL2 fixture on the original authorization path. Protected pages now use the
+same guard, navigation avoids prefetching authentication-dependent admin
+redirects, and financial navigation returns to its requested page after MFA.
+
+The financial screen uses the existing operations and self-service summary
+RPCs. The operations RPC provides a global 30-day captured total, unknown
+allocation count, and simulation switches. Transaction history is limited to
+the signed-in account. The RPCs expose no global budget, spending-limit,
+balance, reserved-total, or released-total read. Those fields display as
+unavailable. No new grants or backend write capabilities are required.
+Shutdown requires AAL2 in both the server action and database. Success is
+shown only when the database confirms all three simulation switches are off.
+The action does not control the separate VTpass sandbox application switch.
+
+On the protected follow-up deployment, open **Admin overview** and **Financial
+controls** via desktop and mobile navigation. Verify signed-out and regular
+users are denied, AAL1 routes to MFA, and the enrolled administrator reaches
+the requested page after verification. Record the final paths and switch
+states. Leave hosted switches untouched and use the isolated tests to verify
+the shutdown action. If the hosted redirect recurs, record the redirect
+sequence and timestamp without including session data or credentials.
