@@ -41,7 +41,7 @@ export async function recover(form: FormData) {
   if (!config || !auth) redirect('/account?status=unavailable');
   const email = input(form, 'email', 254).trim();
   if (!email) redirect('/account?status=invalid');
-  await auth.auth.resetPasswordForEmail(email, { redirectTo: config.appOrigin + '/auth/confirm' });
+  await auth.auth.resetPasswordForEmail(email, { redirectTo: config.appOrigin + '/auth/confirm?type=recovery' });
   redirect('/account?status=check-email');
 }
 
