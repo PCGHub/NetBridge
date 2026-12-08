@@ -66,3 +66,15 @@ export async function logout() {
   }
   redirect('/account');
 }
+
+export async function googleLogin() {
+  const config = authConfig();
+  const auth = await authClient(true);
+  if (!config || !auth) redirect('/account?status=unavailable');
+  const { data, error } = await auth.auth.signInWithOAuth({
+    provider: 'google',
+    options: { redirectTo: config.appOrigin + '/auth/confirm', skipBrowserRedirect: true },
+  });
+  if (error || !data.url) redirect('/account?status=google-unavailable');
+  redirect(data.url);
+}
