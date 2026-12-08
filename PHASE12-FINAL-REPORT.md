@@ -120,3 +120,39 @@ the branch alias. The draft PR remains unmerged.
   label after provider logs reported room removal. This remains a test
   limitation under that impaired profile. No audio implementation was
   changed for this release.
+
+### Candidate regression and load results
+
+The standard two-client LiveKit suite passed on application revision
+`ec64546c2f2e168b651060fee73e88b5cf5a8d05` with restricted admission,
+bidirectional RTP, cancellation, expiry, shutdown and replay denial. The
+protected [application deployment](https://vercel.com/pcgrowthhub-2263s-projects/pcgh-netbridge/BhA4764cgWUcBadKy3Cwp6Dn9MRA)
+reported success for that revision, and its branch alias returned HTTP 302
+to Vercel SSO. The report-only follow-up triggers its own Preview build.
+
+| Disposable stage | Clients | Operations/s | p50 / p95 / p99 (ms) | Phase 10 operations/s | Errors |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Connectivity probe | 4 | 29.84 | 59.96 / 681.11 / 697.59 | 137.60 | 0 |
+| Connectivity probe | 16 | 161.81 | 92.40 / 185.38 / 202.21 | 477.59 | 0 |
+| Connectivity probe | 64 | 249.52 | 220.94 / 620.74 / 669.66 | 516.99 | 0 |
+| Account API with mock Auth | 16 | 88.01 | 176.48 / 295.13 / 307.22 | 162.67 | 0 |
+| Account API with mock Auth | 64 | 139.06 | 412.92 / 739.63 / 762.96 | 171.39 | 0 |
+| Reservations and duplicate invitations | 16 | 103.90 | 30.65 / 208.00 / 530.64 | 182.11 | 0 |
+| Queue dispatch | 8 | 114.99 | 24.31 / 118.85 / 135.06 | 122.88 | 0 |
+| Requery round 1 | 4 | 74.90 | 6.23 / 17.53 / 39.92 | 178.46 | 0 |
+| Requery round 2 | 4 | 34.98 | 2.26 / 15.28 / 15.28 | 49.65 | 0 |
+| Requery round 3 | 4 | 56.52 | 4.78 / 11.88 / 11.88 | 62.07 | 0 |
+| Requery round 4 | 4 | 41.82 | 6.27 / 24.63 / 24.63 | 65.45 | 0 |
+| SFU joins across 2 rooms | 4 endpoints | 2.14 | 1751 / 1835 / 1835 | 2.28 | 0 |
+
+The 384 invitation requests produced 192 distinct invitations and 128
+reservations under the cap. Queue outcomes were 80 captured, 32 released and
+16 uncertain holds after four requery rounds. The 64-client account load
+generator reached about 152 MiB RSS. The Docker dispatch snapshot was 284.76%
+CPU / 2.536 GiB and the media snapshot 104.28% / 2.9 GiB. These snapshots may
+include shared-runner overhead. The lower HTTP and invitation throughput
+warrants repeat measurements on a controlled runner before raising any
+pilot limits. The fixture does not identify a causal regression or prove
+production capacity. Use the conservative 16-client fixture reference and
+track account latency, wallet lock waits and ready queue age during any
+separately authorized ramp.
