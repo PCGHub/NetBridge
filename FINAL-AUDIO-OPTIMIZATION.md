@@ -70,3 +70,54 @@ grant. It still waits for both operations, checks the current room
 generation, then unmutes. It preserves the original retries and tear-down,
 AAL and room authorization, expiry, terminal events, and replay rules.
 Mono Opus, DTX, adaptive bitrate and packet-loss controls remain in place.
+
+## Before and after
+
+Each row represents 20 cycles and 40 endpoint observations per revision.
+There were zero failed recoveries in either extended run.
+
+| Profile | Baseline median / p95 / max (ms) | Candidate median / p95 / max (ms) | Median change |
+| --- | ---: | ---: | ---: |
+| Normal | 2352.5 / 2985 / 3270 | 2311 / 2759 / 2915 | −41.5 ms |
+| Weak | 3938.5 / 4367 / 4852 | 3570 / 4002 / 4214 | −368.5 ms |
+| Latency | 2616.5 / 2793 / 2854 | 2671 / 2916 / 2944 | +54.5 ms |
+| Loss | 2184 / 2411 / 2435 | 2224.5 / 2561 / 2814 | +40.5 ms |
+
+In the combined weak profile, publication completed a median 961 ms
+before room-ready, compared with 410 ms after room-ready on the baseline.
+Remote subscription moved from 3333 to 3032 ms after restoration, and
+observed playback advancement from 3488 to 3084 ms. Signal setup stayed
+at 630 ms. The remaining signal-to-room-ready interval was 1284 ms,
+similar to baseline. Fresh admission still completed at 722 ms median.
+The isolated latency and loss cases did not improve in this run.
+
+Cancellation reached the engaged clients in 538 ms (baseline 535 ms),
+and the still-valid token could not reopen the deleted room. Steady
+combined upload/download transport measured 29.71 and 30.49 kb/s per
+endpoint, about 13.37 and 13.72 decimal MB/hour if sustained (baseline
+14.04 and 13.83). These are transport samples excluding HTTP/signaling
+and ordinary device traffic.
+
+The cancellation and zero-failure targets passed in the fixture. The
+normal and weak median targets, weak p95 below 4000 ms, and below-13 MB/hour
+transport target remain open. Physical network switching and audible quality
+remain unverified. Further work should measure a transport-resume strategy
+on devices or an isolated real network-path change before altering the
+reconnect authorization boundary.
+
+## Regression and Preview evidence
+
+The application revision `44fddcfd15f759b123c69314e106bb909c5e67a9`
+passed both GitHub CI checks, TypeScript, production build, dependency
+audit (zero known vulnerabilities), 31 workspace, 70 lab and seven
+commercial tests, disposable PostgreSQL and migration restoration, Docker
+cleanup, Preview write-lockdown, MFA/recovery and desktop/mobile browser
+regression. The extended LiveKit suite verified valid room admission,
+two-way RTP, provider termination and token replay denial. Direct peer
+loopback ICE was unavailable in the managed browser. The independent
+two-client SFU fixture supplied the media evidence.
+
+The report-only follow-up has its own Preview commit and checks.
+[Application deployment](https://vercel.com/pcgrowthhub-2263s-projects/pcgh-netbridge/13qCqKXfeJTRrjCj6pEw14jH8G5v) ·
+[Protected Preview](https://pcgh-netbridge-git-feat-netbr-956d91-pcgrowthhub-2263s-projects.vercel.app/) ·
+[Draft PR checks](https://github.com/PCGHub/NetBridge/pull/1/checks)
