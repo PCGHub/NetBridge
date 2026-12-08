@@ -1,53 +1,83 @@
 'use client';
 import { useState } from 'react';
+import { defaults, defaultTiers, populations, project, type Inputs } from './model';
 
-const defaults = { active:30, conversion:10, price:1000, minutes:100, bundleMb:25, bundlePrice:50, endpoints:1, overhead:25, fee:3, infra:20000, other:0, peak:5 };
-type Inputs = typeof defaults;
-const fields: [keyof Inputs,string,number,number][] = [
+const fields: [keyof Inputs,string,number,number,boolean?][] = [
  ['active','Daily active users (% registered)',0,100], ['conversion','Paying users (% registered)',0,100],
- ['price','Monthly subscription (NGN)',0,1000000], ['minutes','Sponsored minutes per paying user/month',0,44640],
- ['bundleMb','Bundle size (MB)',1,1000000], ['bundlePrice','Bundle cost including provider fee (NGN)',0,1000000],
- ['endpoints','Sponsored endpoints per call (1 or 2)',1,2], ['overhead','Extra data allowance (%)',0,1000],
- ['fee','Payment fee (% revenue)',0,100], ['infra','Monthly infrastructure per scenario (NGN)',0,1000000000],
- ['other','Other monthly operating costs per scenario (NGN)',0,1000000000], ['peak','Peak simultaneous active endpoints (% daily active)',0,100]
+ ['sponsored','Sponsored users (% paying)',0,100], ['price','Monthly subscription (NGN)',0,1000000],
+ ['minutes','Sponsored minutes per eligible payer',0,44640], ['callMinutes','Mean sponsored call minutes',1,1440],
+ ['bundleMb','Bundle size (MB)',1,1000000], ['bundlePrice','Bundle price (NGN)',0,1000000],
+ ['providerFee','Provider fee per allocation (NGN)',0,1000000],
+ ['expiryDays','Bundle validity (days)',1,365,true], ['allocationDays','Sponsorship use days/month',1,30,true],
+ ['endpoints','Sponsored endpoints per call',1,2,true], ['overhead','Extra data allowance (%)',0,1000],
+ ['fee','Payment fee (% revenue)',0,100], ['paymentFixed','Fixed payment fee per payer (NGN)',0,1000000],
+ ['fraud','Fraud allowance (% sponsorship)',0,100], ['operationsPerActive','Operating cost per active user (NGN)',0,1000000],
+ ['operationsFixed','Fixed monthly operating cost (NGN)',0,1000000000],
+ ['peak','Peak concurrent endpoints (% daily active)',0,100],
+ ['dailyMediaMinutes','Daily media minutes per active endpoint',0,1440],
+ ['apiPerActive','API requests per active user/day',0,100000], ['dbPerApi','Database operations per API request',0,1000],
+ ['peakFactor','Peak-to-average traffic multiplier',1,100], ['margin','Target operating contribution margin (%)',0,100],
+ ['apiUnitRps','Planning API requests/s per instance',1,100000], ['dbUnitOps','Planning DB operations/s per unit',1,100000],
+ ['mediaUnitEndpoints','Planning endpoints per SFU',1,100000], ['workerUnitRps','Planning transactions/s per worker',1,100000],
 ];
-const money = (n:number) => new Intl.NumberFormat('en-NG',{style:'currency',currency:'NGN',maximumFractionDigits:2}).format(n);
-const mbPerMinute = 28.61*60/8000;
+const money = (n: number|null) => n === null ? 'Not available' :
+  new Intl.NumberFormat('en-NG',{style:'currency',currency:'NGN',maximumFractionDigits:2}).format(n);
+const number = (n: number) => n.toLocaleString('en-NG',{maximumFractionDigits:2});
+function bounded(value: string, min: number, max: number, integer = false) {
+  const n = Math.min(max,Math.max(min,Number(value)));
+  return integer ? Math.round(n) : n;
+}
+
 export function CommercialCalculator() {
- const [v,setV] = useState<Inputs>(defaults);
- const [registered,setRegistered] = useState(1000);
- const scales = [100,1000,10000,100000,500000,1000000];
- const perEndpointMb = v.minutes*mbPerMinute*(1+v.overhead/100);
- const bundles = Math.ceil(perEndpointMb/v.bundleMb)*v.endpoints;
- const perPayer = bundles*v.bundlePrice;
- function estimate(n:number) {
-  const active = Math.floor(n*v.active/100);
-  const paying = Math.floor(n*v.conversion/100);
-  const revenue = paying*v.price;
-  const sponsorship = paying*perPayer;
-  const fees = revenue*v.fee/100;
-  const total = sponsorship+fees+v.infra+v.other;
-  return {active,paying,peak:Math.ceil(active*v.peak/100),revenue,sponsorship,fees,total,contribution:revenue-total};
- }
- const r=estimate(registered);
- const breakEven = r.paying>0 && v.fee<100 ? (r.sponsorship+v.infra+v.other)/r.paying/(1-v.fee/100) : null;
- return <>
- <section className="card"><h2>Scenario assumptions</h2>
- <p>Phase 9 recipient transport sample: 28.61 kb/s (0.214575 MB/minute), excluding HTTP/signaling. Defaults are illustrative, not carrier quotes. Bundle rounding assumes reuse across the month; expiry and unrelated traffic may increase cost. Paying users alone receive modeled sponsorship.</p>
- <label>Registered users <select value={registered} onChange={e=>setRegistered(Number(e.target.value))}>{scales.map(n=><option key={n} value={n}>{n.toLocaleString()}</option>)}</select></label>
- {fields.map(([key,label,min,max])=><label key={key}>{label}<input type="number" min={min} max={max} step={key==='endpoints'?1:'any'} value={v[key]} onChange={e=>{const n=Number(e.target.value);if(Number.isFinite(n))setV(old=>({...old,[key]:key==='endpoints'?Math.round(Math.min(max,Math.max(min,n))):Math.min(max,Math.max(min,n))}));}}/></label>)}
- <button type="button" onClick={()=>setV(defaults)}>Reset assumptions</button></section>
- <section className="card" aria-live="polite"><h2>Monthly estimate — {registered.toLocaleString()} registered</h2>
- <p>Daily active: {r.active.toLocaleString()} · Paying: {r.paying.toLocaleString()} · Peak concurrent endpoints (assumption): {r.peak.toLocaleString()}</p>
- <p>Data per sponsored endpoint: {perEndpointMb.toFixed(2)} MB · Bundles per payer: {bundles} · Sponsorship per payer: {money(perPayer)}</p>
- <p>Revenue: {money(r.revenue)} · Sponsorship: {money(r.sponsorship)} · Payment fees: {money(r.fees)}</p>
- <p>Total modeled cost: {money(r.total)}</p><p><strong>Modeled contribution: {money(r.contribution)}</strong></p>
- <p>Break-even subscription: {breakEven===null?'Not available':money(breakEven)}</p>
- <p>Cost per daily active user/month: {r.active?money(r.total/r.active):'Not available'}</p>
- <p>Data sponsorship cost per sponsored minute: {v.minutes?money(perPayer/v.minutes):'Not available'}</p>
- </section>
- <section className="card"><h2>Scale comparison</h2><p>Same fixed infrastructure assumption at every scale, not a capacity forecast. Adjust infrastructure separately for each scale before commercial decisions.</p>
- {scales.map(n=>{const s=estimate(n);return <div key={n}><h3>{n.toLocaleString()} registered</h3><p>Active {s.active.toLocaleString()} · Paying {s.paying.toLocaleString()} · Peak endpoints {s.peak.toLocaleString()}</p><p>Revenue {money(s.revenue)} · Cost {money(s.total)} · Contribution {money(s.contribution)}</p></div>})}
- <p>Contribution is not net profit. Taxes, support, fraud, refunds, acquisition and expiry must be included in assumptions before launch. No unlimited sponsored data promise.</p></section>
- </>;
+  const [inputs,setInputs] = useState(defaults);
+  const [tiers,setTiers] = useState(defaultTiers);
+  const [registered,setRegistered] = useState<number>(1000);
+  const projections = populations.map((n,i)=>project(n,inputs,tiers[i]));
+  const r = projections[populations.findIndex(n=>n===registered)];
+
+  return <>
+    <section className="card">
+      <h2>Scenario assumptions</h2>
+      <p>Transport is based on the Phase 9 28.61 kb/s disposable sample. Prices, fees, traffic and infrastructure tiers are editable planning assumptions.</p>
+      <label>Registered users <select aria-label="Registered users" value={registered} onChange={e=>setRegistered(Number(e.target.value))}>
+        {populations.map(n=><option key={n} value={n}>{number(n)}</option>)}
+      </select></label>
+      {fields.map(([key,label,min,max,integer])=><label key={key}>{label}<input type="number" min={min} max={max}
+        step={integer?1:'any'} value={inputs[key]}
+        onChange={e=>setInputs({...inputs,[key]:bounded(e.target.value,min,max,integer)})}/></label>)}
+      <details><summary>Monthly infrastructure tiers</summary>
+        {populations.map((n,i)=><label key={n}>{number(n)} registered (NGN)<input type="number" min={0}
+          max={1000000000} value={tiers[i]} onChange={e=>{
+            const value=bounded(e.target.value,0,1000000000);
+            setTiers(current=>current.map((tier,index)=>index===i?value:tier));
+          }}/></label>)}
+      </details>
+      <button type="button" onClick={()=>{setInputs(defaults);setTiers(defaultTiers);}}>Reset assumptions</button>
+    </section>
+    <section className="card" aria-live="polite">
+      <h2>Monthly estimate — {number(registered)} registered</h2>
+      <p>Daily active {number(r.active)} · Paying {number(r.paying)} · Sponsored {number(r.sponsored)} · Peak concurrent endpoints {number(r.peak)}</p>
+      <p>{number(r.windows)} allocation windows · {number(r.bundlesPerSponsored)} bundles per sponsored payer · {number(r.unusedMb)} MB unused across the cohort</p>
+      <p>Revenue {money(r.revenue)} · Sponsorship {money(r.sponsorship)} including provider fees {money(r.providerCharges)} · Payment fees {money(r.payments)}</p>
+      <p>Infrastructure {money(r.infrastructure)} · Operations {money(r.operations)} · Fraud allowance {money(r.fraud)}</p>
+      <p>Expenditure {money(r.expenditure)} · <strong>Operating contribution {money(r.contribution)}</strong></p>
+      <p>Break-even subscription {money(r.breakEven)} · Sustainable minutes per sponsored payer {r.allowanceMinutes ?? 'Not available'}</p>
+      <p>Sponsorship per call {money(r.perCall)} · Per minute {money(r.perMinute)} · Total per active user {money(r.perActive)} · Total per payer {money(r.perPayer)}</p>
+    <p>Total expenditure per modeled sponsored call {money(r.loadedPerCall)} · Per sponsored minute {money(r.loadedPerMinute)}</p>
+    </section>
+    <section className="card">
+      <h2>Scale comparison</h2>
+      <p>Planning units use the editable throughput and endpoint assumptions above. Use independent load measurements for capacity decisions.</p>
+      {populations.map((n,i)=>{
+        const s=projections[i];
+        return <div key={n}><h3>{number(n)} registered</h3>
+          <p>Active {number(s.active)} · Paying {number(s.paying)} · Peak endpoints {number(s.peak)}</p>
+          <p>API {number(s.apiDaily)}/day, {number(s.apiPeak)}/s peak · DB {number(s.dbPeak)} operations/s peak</p>
+          <p>Provider {number(s.providerTransactions)}/month, {number(s.workerPeak)}/s peak · Media {number(s.peakMbps)} Mb/s peak, {number(s.monthlyGB)} GB/month</p>
+          <p>Planning units: {s.apiUnits} API, {s.dbUnits} database, {s.mediaUnits} SFU, {s.workerUnits} worker</p>
+          <p>Revenue {money(s.revenue)} · Expenditure {money(s.expenditure)} · Contribution {money(s.contribution)}</p>
+        </div>;
+      })}
+    </section>
+  </>;
 }

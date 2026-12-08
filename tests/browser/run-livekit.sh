@@ -32,6 +32,7 @@ for attempt in $(seq 1 20); do
   sleep 1
 done
 export NETBRIDGE_TEST_LIVEKIT=true
+export NETBRIDGE_TEST_SFU_ID="$server"
 export NETBRIDGE_LIVEKIT_MANAGED_ROOMS=true
 export NETBRIDGE_LIVEKIT_URL=ws://127.0.0.1:7880
 export NETBRIDGE_LIVEKIT_API_KEY=devkey

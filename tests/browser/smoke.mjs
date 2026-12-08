@@ -20,6 +20,8 @@ try {
     await page.getByText('NetBridge reachable',{exact:true}).waitFor({timeout:5000});
     const anon=await page.request.get(base+'/api/v1/account');
     assert.equal(anon.status(),401);
+    await page.goto(base+'/admin/commercial');
+    assert.equal(new URL(page.url()).pathname,'/account');
     await page.goto(base+'/physical-tests');
     assert.equal(new URL(page.url()).pathname,'/account');
     await page.goto(base+'/dashboard');
@@ -98,6 +100,8 @@ try {
     } else {
       console.log('Loopback media check skipped because ICE is unavailable in this browser runtime.');
     }
+    await page.goto(base+'/admin/commercial');
+    assert.equal(new URL(page.url()).pathname,'/dashboard');
     await page.goto(base+'/admin/providers');
     assert.equal(new URL(page.url()).pathname,'/dashboard');
     await page.getByRole('button',{name:'Sign out'}).click();
@@ -116,7 +120,8 @@ try {
     await adminLogin.getByLabel('Password').fill('fixture-password');
     await adminLogin.getByRole('button',{name:'Sign in'}).click();
     await page.getByRole('heading',{name:'Account dashboard'}).waitFor();
-    await page.goto(base+'/admin');
+    await page.goto(base+'/admin/commercial');
+    assert.equal(new URL(page.url()).pathname,'/admin/mfa');
     await page.getByRole('heading',{name:'Administrator verification'}).waitFor();
     if (viewport.width > 500) {
       await page.getByRole('button',{name:'Set up authenticator'}).click();
@@ -137,6 +142,27 @@ try {
     await page.getByRole('heading',{name:'Administration',exact:true}).waitFor();
     await page.reload();
     await page.getByRole('heading',{name:'Administration',exact:true}).waitFor();
+    await page.goto(base+'/admin/commercial');
+    await page.getByRole('heading',{name:'Commercial planning laboratory'}).waitFor();
+    assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);
+    const population = page.getByLabel('Registered users',{exact:true});
+    for (const n of [100,1000,10000,100000,500000,1000000]) {
+      await population.selectOption(String(n));
+      await page.getByRole('heading',{name:'Monthly estimate — '+n.toLocaleString('en-NG')+' registered'}).waitFor();
+    }
+    await population.selectOption('1000');
+    const estimate = page.getByRole('heading',{name:'Monthly estimate — 1,000 registered'}).locator('..');
+    await estimate.getByText('5 allocation windows', {exact:false}).waitFor();
+    await page.getByLabel('Bundle validity (days)').fill('30');
+    await estimate.getByText('1 allocation windows',{exact:false}).waitFor();
+    await page.getByLabel('Payment fee (% revenue)',{exact:true}).fill('120');
+    assert.equal(await page.getByLabel('Payment fee (% revenue)',{exact:true}).inputValue(),'100');
+    await estimate.getByText('Break-even subscription Not available',{exact:false}).waitFor();
+    await page.getByRole('button',{name:'Reset assumptions'}).click();
+    await page.getByText('Monthly infrastructure tiers',{exact:true}).click();
+    await page.getByLabel('1,000 registered (NGN)',{exact:true}).fill('12345');
+    await estimate.getByText('Infrastructure ₦12,345',{exact:false}).waitFor();
+    await page.goto(base+'/admin');
     await page.getByRole('link',{name:'VTpass Sandbox diagnostics'}).click();
     await page.getByRole('heading',{name:'VTpass Sandbox diagnostics'}).waitFor();
     await page.getByText('Sandbox configuration unavailable.',{exact:false}).waitFor();

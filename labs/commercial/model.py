@@ -1,4 +1,7 @@
-"""Illustrative monthly economics; NGN, not provider quotes."""
+"""Phase 10 bundle projections and retained legacy linear comparison."""
+import json
+from pathlib import Path
+import subprocess
 from dataclasses import dataclass
 @dataclass(frozen=True)
 class Inputs:
@@ -19,5 +22,16 @@ class Inputs:
         data=paying*self.minutes*self.mb_per_min*self.cost_per_mb*self.sponsored_devices*self.waste
         fees=revenue*self.fee
         return dict(paying=paying,revenue=revenue,data=data,fees=fees,infra=self.infra,contribution=revenue-data-fees-self.infra)
-if __name__=='__main__':
-    for n,i in [(100,20000),(1000,50000),(10000,200000),(100000,1000000),(1000000,5000000)]: print(n,Inputs(n,infra=i).calculate())
+def commercial_projection():
+    """Run the same default model used by the dashboard (Node.js 24)."""
+    root = Path(__file__).resolve().parents[2]
+    source = """
+        import { populations, project, defaults, defaultTiers } from './apps/web/app/admin/commercial/model.ts';
+        console.log(JSON.stringify(populations.map((n,i) => ({registered:n,...project(n,defaults,defaultTiers[i])}))));
+    """
+    return json.loads(subprocess.check_output(
+        ["node", "--input-type=module", "--eval", source], cwd=root, text=True
+    ))
+
+if __name__ == '__main__':
+    print(json.dumps(commercial_projection(), indent=2))

@@ -138,3 +138,9 @@ The Docker cleanup regression, two-client LiveKit tests, type checking, optimize
 Disposable desktop and mobile Chromium passed authenticated worksheet access, anonymous redirect, layout, manual observation and JSON export, reload reset and blocked carrier cases. The two-client LiveKit fixture measured three join, normal recovery and impaired recovery trials. An ICE-TCP relay dropped 153 of 1,535 media frames during the impaired trials. The UDP unit fixture dropped exactly 10 of 100 Opus RTP datagrams. See [Phase 9 measurements](PHASE9-PHYSICAL.md#measurements).
 
 PostgreSQL security and concurrency, Docker worker cleanup, TypeScript, optimized build, 28 workspace tests, 70 lab tests and six commercial tests passed. npm audit reported zero known vulnerabilities. The managed local browser skipped direct peer ICE and carried LiveKit media via the controlled ICE-TCP relay.
+
+## Phase 10F commercial and load validation
+
+The shared model passed the six default populations, validity-sensitive rounding, edited infrastructure, zero-payer and full-payment-fee boundaries. Desktop and mobile Chromium passed anonymous and non-admin rejection, AAL1 denial, AAL2 access, population selection and numeric edits. TypeScript, optimized build, 30 workspace tests, 70 lab tests, seven commercial tests, disposable PostgreSQL concurrency and security, Docker cleanup and the two-client LiveKit suite passed. npm audit reported zero known vulnerabilities.
+
+The disposable benchmark completed 2,624 API calls, 384 invitation attempts and 240 worker ticks with zero unexpected errors. The budget limited 192 unique invitations to 128 reserves. There were 80 captures, 32 releases and 16 bounded unresolved holds. A separate SFU benchmark passed concurrent audio with two rooms and four endpoints. See [latency, throughput and resource measurements](PHASE10-COMMERCIAL.md#measured-fixture-load).

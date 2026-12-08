@@ -36,4 +36,8 @@ node tests/browser/smoke.mjs
 
 if [[ ${NETBRIDGE_TEST_LIVEKIT:-false} == true ]]; then
   node tests/browser/livekit.mjs
+  if [[ ${NETBRIDGE_TEST_COMMERCIAL_LOAD:-false} == true ]]; then
+    node tests/load/commercial.mjs
+    node tests/load/media.mjs
+  fi
 fi
