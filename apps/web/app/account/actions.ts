@@ -51,7 +51,7 @@ export async function updatePassword(form: FormData) {
   const { data: { user } } = await auth.auth.getUser();
   if (!user?.email_confirmed_at) redirect('/account?status=failed');
   const password = input(form, 'password', 128);
-  if (password.length < 12) redirect('/account/recover?status=failed');
+  if (password.length < 12 || password !== input(form, 'confirmPassword', 128)) redirect('/account/recover?status=mismatch');
   const { error } = await auth.auth.updateUser({ password });
   if (error) redirect('/account/recover?status=failed');
   await auth.auth.signOut({ scope: 'global' });
