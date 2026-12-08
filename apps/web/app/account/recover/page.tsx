@@ -1,6 +1,6 @@
 import { redirect } from 'next/navigation';
 import { authClient } from '../../../lib/auth';
-import { updatePassword } from '../actions';
+import { PasswordForm } from './password-form';
 
 export const dynamic = "force-dynamic";
 
@@ -12,9 +12,7 @@ export default async function Recover({ searchParams }: { searchParams: Promise<
   return <main>
     <h1>Update password</h1>
     {status === 'failed' && <p role="status">Could not update the password. Try a different password or request a new recovery link.</p>}
-    <form className="card" action={updatePassword}>
-      <label>New password <input type="password" name="password" autoComplete="new-password" minLength={12} maxLength={128} required /></label>
-      <button>Update password</button>
-    </form>
+    {status === 'mismatch' && <p role="alert">Passwords must match and contain at least 12 characters.</p>}
+    <PasswordForm />
   </main>;
 }
