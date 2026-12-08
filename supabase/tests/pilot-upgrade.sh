@@ -11,6 +11,7 @@ for migration in supabase/migrations/*_vtpass_isolated_recipient.sql supabase/lo
   sql < "$migration"
 done
 test "$(sql -Atc "$private_tables")" = 29
+sql -c "create role call_cleanup_fixture login; grant netbridge_call_cleanup to call_cleanup_fixture with inherit true, set false;"
 sql < supabase/tests/managed-call-security.sql
 docker exec "$db" createdb -U postgres pilot_before
 docker exec "$db" pg_restore -U postgres --exit-on-error -d pilot_before /tmp/pre-pilot.dump
