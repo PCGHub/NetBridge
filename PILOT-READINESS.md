@@ -84,3 +84,50 @@ The draft PR remains unmerged. Match the full SHA of the revision containing
 this report against the Vercel commit check and GitHub CI. Keep all hosted
 activation and provider switches disabled.
 [Protected Preview](https://pcgh-netbridge-git-feat-netbr-956d91-pcgrowthhub-2263s-projects.vercel.app/) · [Draft PR checks](https://github.com/PCGHub/NetBridge/pull/1/checks)
+
+## Verification and measured performance
+
+TypeScript, production build, dependency audit (zero known vulnerabilities),
+31 workspace, 70 lab and seven commercial tests passed. The browser suite
+passed recovery, MFA, desktop and mobile regression, concurrent cancellation,
+terminal cleanup, expiry and replay denial. Direct peer loopback ICE was
+unavailable in this managed browser, so the separate two-client SFU fixture
+provided the media evidence. PostgreSQL, the 25-to-29-table upgrade and
+pre-upgrade restore, the Preview lockdown check, and Docker worker regression
+all passed. The first CI revision lacked the dedicated cleanup login in the
+upgrade fixture. The next revision supplied it and passed the rehearsal.
+
+| Profile (three trials, two endpoints) | Endpoint recovery samples (ms) | Median (ms) | p95 / max (ms) | Failed recoveries |
+| --- | --- | ---: | ---: | ---: |
+| Normal | 2657 / 2506, 2976 / 2826, 2827 / 2924 | 2826.5 | 2976 / 2976 | 0 of 6 |
+| Weak | 4665 / 4757, 4306 / 4153, 3916 / 3760 | 4229.5 | 4757 / 4757 | 0 of 6 |
+
+Each weak trial used 150 ms HTTP latency, 80 ms relay delay with ±25 ms
+jitter, and actual loss of 43/427, 48/478 and 41/409 media frames. p95 uses
+nearest rank over six endpoint measurements. Weak recovery exceeded three
+seconds in all six samples and was slower than the prior 3.724/3.764 s
+two-endpoint measurement. The few shared-runner samples do not isolate the
+effect of microphone overlap. Initial join instrumentation recorded
+662–1158 ms admission, 1401–1836 ms signaling, and 77–427 ms microphone
+acquisition, now overlapping signaling. After impairment, the cancellation
+test saw the terminal label and removal of audio on both clients with their
+admission actions blocked. Cancellation took 449 ms.
+
+The 10.083-second steady transport sample measured 15,413 uploaded and
+17,115 downloaded bytes at the caller and 15,563 uploaded and 18,403
+downloaded bytes at the recipient. Corresponding RTP payload totals were
+16,452 and 17,483 bytes. The total transport rates were **25.81 / 26.95 kb/s**,
+about **0.194 / 0.202 MB per minute**, **1.94 / 2.02 MB per ten minutes** or
+**11.61 / 12.13 MB per hour** if sustained. These are synthetic media
+transport projections excluding HTTP and signaling.
+
+The controlled commercial load suite reported zero unexpected errors.
+The 64-client mock Auth API reached 162.31 requests/s at p95 754 ms.
+The invitation burst reached 95.57 operations/s at p95 267 ms with
+budget and duplicate assertions intact. Four SFU endpoints in two rooms
+reached bidirectional RTP in 1814–1930 ms. These samples establish fixture
+behavior and indicate that weak recovery remains a pilot constraint.
+
+The tested application revision is
+`53ff1022105ce35cf6425ca605761d2853d4175e`.
+[Vercel application deployment](https://vercel.com/pcgrowthhub-2263s-projects/pcgh-netbridge/6gKLejHfgGEudVkFpka3K3CWKZTG)
