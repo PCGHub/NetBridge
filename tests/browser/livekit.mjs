@@ -19,10 +19,10 @@ try {
   await caller.goto(base + '/auth/confirm?type=email&token_hash=fixture-hash');
   await caller.getByRole('heading', { name: 'Account dashboard' }).waitFor();
   await recipient.goto(base + '/account');
-  const login = recipient.locator('form').filter({ has: recipient.getByRole('heading', { name: 'Sign in' }) });
-  await login.getByLabel('Email').fill('victor@pcgh.online');
-  await login.getByLabel('Password').fill('fixture-password');
-  await login.getByRole('button',{name:'Sign in'}).click();
+  await recipient.getByLabel('Email',{exact:true}).fill('victor@pcgh.online');
+  await recipient.getByRole('button',{name:'Continue',exact:true}).click();
+  await recipient.getByLabel('Password',{exact:true}).fill('fixture-password');
+  await recipient.getByRole('button',{name:'Sign in',exact:true}).click();
   await recipient.getByRole('heading',{name:'Account dashboard'}).waitFor();
 
   // Confirm that an authenticated caller cannot join before a recipient accepts.

@@ -15,3 +15,19 @@ Run against an approved NetBridge-only Supabase project and a protected preview.
 Record date, test commit and deployment ID, browsers, pass/fail, response codes and redacted evidence. Remove fixture accounts and TOTP factors at the end. No hosted acceptance results are recorded yet.
 
 Use the [NetBridge Dev phone, consent and device checks](SUPABASE-DEV-ROLLOUT.md#phone-consent-devices-and-worker-acceptance) for the follow-up account controls. Keep SMS disabled until provider and charge approval are in place.
+
+## Password recovery repair
+
+Review of the previous source and reported Supabase error codes identified that the recovery form could call `updateUser` before MFA step-up. Upstream Supabase Auth rejects password updates at AAL1 when verified MFA is enabled. It also rejects reuse of the current password. The earlier action checked the update error but reported only a generic failure, accepted any authenticated session on the reset page, and ignored the global sign-out result. The reported `invalid_credentials` is a login rejection. The available sanitized codes do not identify which update, account, deployment, or login produced the reported hosted success banner.
+
+Verified recovery callbacks bind the flow to the Supabase session ID in an HttpOnly cookie for up to 15 minutes. The server checks signed claims and the authoritative user before showing the account or processing a recovery action. Accounts with verified TOTP step up with an existing factor before the password form is offered. The action rechecks assurance and compares both password fields without trimming. Password success requires a matching user in Supabase's accepted update response. Global sign-out is attempted after that response. Local sign-out and a separate warning handle a failed global revocation attempt. Previously issued access tokens may remain valid until expiry according to the provider's token policy.
+
+Hosted acceptance on the protected Preview requires two approved disposable accounts. One should have a verified TOTP factor and the other should have no verified factor.
+
+1. Open separate signed-in sessions for the disposable account. Request a fresh recovery email, confirm the correct Preview origin, and check the recovery screen identifies the intended account. Use only approved test accounts.
+2. On the MFA account, check an invalid factor code is rejected, then use the existing authenticator. Confirm its administrator role and verified factor remain usable through a fresh sign-in. Accounts with only non-TOTP factors require separate operator recovery.
+3. In both accounts, verify mismatched and reused passwords show errors. Verify an expired or used link is rejected. Choose a different compliant password and check that success follows the accepted update response only.
+4. Verify the recovery browser and a previous browser session require sign-in on protected pages. Check the old password fails and the new password works. Check Google OAuth return and email registration separately where the corresponding hosted services are authorized.
+5. Record commit, test case, outcome, and sanitized Supabase status/error code with a correlated request ID if available. Do not capture credentials, cookies, tokens, recovery URLs, or raw logs.
+
+Provider references include [Auth error codes](https://supabase.com/docs/guides/auth/debugging/error-codes), [TOTP MFA](https://supabase.com/docs/guides/auth/auth-mfa/totp), [updateUser](https://supabase.com/docs/reference/javascript/auth-updateuser), [signOut](https://supabase.com/docs/reference/javascript/auth-signout), [Auth user update source](https://github.com/supabase/auth/blob/master/internal/api/user.go).

@@ -3,6 +3,7 @@
 import { redirect } from 'next/navigation';
 import { authClient } from '../../lib/auth';
 import { authConfig } from '../../lib/auth-config';
+import { recoveryContext, setPasswordRecovery } from '../../lib/password-recovery';
 
 function input(form: FormData, key: string, max: number) {
   const value = form.get(key);
@@ -45,16 +46,46 @@ export async function recover(form: FormData) {
   redirect('/account?status=check-email');
 }
 
+export async function verifyRecoveryFactor(form: FormData) {
+  const context = await recoveryContext(true);
+  if (context.status !== 'ready') redirect('/account?status=recovery-' + context.status);
+  if (!context.needsMfa) redirect('/account/recover');
+  const factorId = input(form, 'factorId', 36);
+  const code = input(form, 'code', 6);
+  if (!/^\d{6}$/.test(code) || !context.factors.some(factor => factor.id === factorId)) {
+    redirect('/account/recover?status=mfa-failed');
+  }
+  const result = await context.auth.auth.mfa.challengeAndVerify({ factorId, code });
+  if (result.error) redirect('/account/recover?status=mfa-failed');
+  redirect('/account/recover');
+}
+
 export async function updatePassword(form: FormData) {
-  const auth = await authClient(true);
-  if (!auth) redirect('/account?status=unavailable');
-  const { data: { user } } = await auth.auth.getUser();
-  if (!user?.email_confirmed_at) redirect('/account?status=failed');
+  const context = await recoveryContext(true);
+  if (context.status !== 'ready') redirect('/account?status=recovery-' + context.status);
+  if (context.needsMfa) redirect('/account/recover?status=mfa-required');
   const password = input(form, 'password', 128);
-  if (password.length < 12 || password !== input(form, 'confirmPassword', 128)) redirect('/account/recover?status=mismatch');
-  const { error } = await auth.auth.updateUser({ password });
-  if (error) redirect('/account/recover?status=failed');
-  await auth.auth.signOut({ scope: 'global' });
+  if (password.length < 12) redirect('/account/recover?status=password-length');
+  if (password !== input(form, 'confirmPassword', 128)) redirect('/account/recover?status=mismatch');
+  const { data, error } = await context.auth.auth.updateUser({ password });
+  if (error || data?.user?.id !== context.user.id) {
+    if (['session_not_found','session_expired','bad_jwt'].includes(error?.code ?? '')) {
+      await setPasswordRecovery(null);
+      redirect('/account?status=recovery-expired');
+    }
+    const status = error?.code === 'insufficient_aal' ? 'mfa-required'
+      : error?.code === 'same_password' ? 'same-password'
+      : error?.code === 'weak_password' ? 'weak-password'
+      : error?.code === 'reauthentication_needed' ? 'reauthentication-needed'
+      : 'failed';
+    redirect('/account/recover?status=' + status);
+  }
+  await setPasswordRecovery(null);
+  const { error: logoutError } = await context.auth.auth.signOut({ scope: 'global' });
+  if (logoutError) {
+    await context.auth.auth.signOut({ scope: 'local' });
+    redirect('/account?status=password-updated-session-warning');
+  }
   redirect('/account?status=password-updated');
 }
 

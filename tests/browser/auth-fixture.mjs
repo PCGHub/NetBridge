@@ -1,5 +1,6 @@
 import { callerId, recipientId, callRpc, sql, useCallDatabase } from './call-db.mjs';
 import http from 'node:http';
+import { randomUUID } from 'node:crypto';
 const user = {
   id: callerId,
   aud: 'authenticated', role: 'authenticated', email: 'test@example.test',
@@ -9,8 +10,8 @@ const user = {
 };
 const admin = { ...user, id:recipientId, email:'victor@pcgh.online', app_metadata:{role:'admin'}, factors:[] };
 const factorId='00000000-0000-4000-a000-000000000003';
-function accessToken(account, aal) {
-  return ['{"alg":"HS256","typ":"JWT"}', JSON.stringify({sub:account.id,aal,exp:Math.floor(Date.now()/1000)+3600}), 'fixture']
+function accessToken(account, aal, session_id = account.id) {
+  return ['{"alg":"HS256","typ":"JWT"}', JSON.stringify({sub:account.id,aal,session_id,exp:Math.floor(Date.now()/1000)+3600}), 'fixture']
     .map(value=>Buffer.from(value).toString('base64url')).join('.');
 }
 const token = accessToken(user,'aal1');
@@ -20,6 +21,17 @@ function sessionFor(account, access_token) {
   return {access_token,token_type:'bearer',expires_in:3600,refresh_token:'local-fixture',user:account};
 }
 const session=sessionFor(user,token);
+const recoveryAccounts = ['recovery-plain','recovery-mfa'].map((name,index) => ({
+  account:{...user,id:'00000000-0000-4000-a000-00000000000'+(7+index),email:name+'@example.test',
+    app_metadata:index ? {role:'admin'} : {}, factors:index ? [{id:factorId,status:'verified',factor_type:'totp'}] : []},
+  password:'fixture-old-password', recoveryHash:name+'-hash', used:false,
+}));
+const recoverySessions = new Map();
+function issueRecoverySession(test, aal='aal1', id=randomUUID()) {
+  const token = accessToken(test.account,aal,id);
+  recoverySessions.set(token,{ test, aal, id });
+  return sessionFor(test.account,token);
+}
 let confirmed = false;
 let sandboxConsentActive = false;
 const callId='00000000-0000-4000-a000-000000000028';
@@ -38,7 +50,44 @@ http.createServer(async (request, response) => {
   let code=200, data={};
   const bearer=request.headers.authorization;
   const isAdmin=bearer==='Bearer '+adminToken || bearer==='Bearer '+adminStepUpToken;
-  if (useCallDatabase && (isAdmin || bearer==='Bearer '+token) && path==='/rest/v1/rpc/netbridge_claim_media_room') {
+  const recoverySession = recoverySessions.get(bearer?.slice(7));
+  const reject = (status,error_code) => { code=status; data={error_code,msg:'Disposable Auth rejection'}; };
+  const recoveryAccount = recoveryAccounts.find(test => test.account.email===body.email);
+  if (path==='/verify' && body.token_hash==='fixture-expired-hash') reject(403,'otp_expired');
+  else if (path==='/verify' && body.type==='recovery' && recoveryAccounts.some(test=>test.recoveryHash===body.token_hash)) {
+    const test=recoveryAccounts.find(test=>test.recoveryHash===body.token_hash);
+    if (test.used) reject(403,'otp_expired');
+    else { test.used=true; data=issueRecoverySession(test); }
+  }
+  else if (path==='/token' && recoveryAccount) {
+    if (body.password!==recoveryAccount.password) reject(400,'invalid_credentials');
+    else data=issueRecoverySession(recoveryAccount);
+  }
+  else if (recoverySession && path==='/user') {
+    const { test, aal } = recoverySession;
+    if (request.method==='PUT') {
+      if (test.account.factors.length && aal!=='aal2') reject(403,'insufficient_aal');
+      else if (body.password===test.password) reject(422,'same_password');
+      else if (body.password==='fixture-assurance-password') reject(403,'insufficient_aal');
+      else if (body.password==='fixture-unavailable-password') reject(503,'unexpected_failure');
+      else if (body.password==='fixture-rejected-password') reject(422,'weak_password');
+      else { test.password=body.password; data=test.account; }
+    } else data=test.account;
+  }
+  else if (recoverySession && path==='/factors/'+factorId+'/challenge' && recoverySession.test.account.factors.length) {
+    data={id:'fixture-recovery-challenge'};
+  }
+  else if (recoverySession && path==='/factors/'+factorId+'/verify' && recoverySession.test.account.factors.length) {
+    if (body.code!=='123456' || body.challenge_id!=='fixture-recovery-challenge') reject(400,'mfa_verification_failed');
+    else data=issueRecoverySession(recoverySession.test,'aal2',recoverySession.id);
+  }
+  else if (recoverySession && path==='/logout') {
+    const scope=new URL(request.url,'http://127.0.0.1:3900').searchParams.get('scope');
+    for (const [key,item] of recoverySessions) {
+      if (item.test===recoverySession.test && (scope==='global' || item.id===recoverySession.id)) recoverySessions.delete(key);
+    }
+  }
+  else if (useCallDatabase && (isAdmin || bearer==='Bearer '+token) && path==='/rest/v1/rpc/netbridge_claim_media_room') {
     const claimId = body.call_id;
     if (typeof claimId !== 'string' || !/^[a-f0-9-]{36}$/i.test(claimId)) {
       code=400;
