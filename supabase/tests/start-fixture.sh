@@ -38,5 +38,12 @@ create event trigger rls_fixture on ddl_command_end when tag in ('CREATE TABLE')
 execute function public.rls_auto_enable();
 SQL
 sql < supabase/checks/preflight.sql
-for migration in supabase/migrations/*.sql; do sql < "$migration"; done
-for migration in supabase/local-migrations/*.sql; do sql < "$migration"; done
+for migration in supabase/migrations/*.sql; do
+  if [[ ${NETBRIDGE_FIXTURE_HOSTED_BASELINE:-false} == true && $migration == *_vtpass_isolated_recipient.sql ]]; then
+    continue
+  fi
+  sql < "$migration"
+done
+if [[ ${NETBRIDGE_FIXTURE_HOSTED_BASELINE:-false} != true ]]; then
+  for migration in supabase/local-migrations/*.sql; do sql < "$migration"; done
+fi

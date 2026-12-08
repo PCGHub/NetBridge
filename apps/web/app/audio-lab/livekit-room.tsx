@@ -58,6 +58,8 @@ export function LiveKitRoom({ callId }: { callId: string }) {
     let retry: ReturnType<typeof setTimeout> | undefined;
     let expiry: ReturnType<typeof setTimeout> | undefined;
     let lastAdmissionCheck = 0;
+    let admissionRetrySince: number | undefined;
+    let nextAdmissionRetry = 0;
     let lastMetrics = 0;
     let counts: ReturnType<typeof audioRtpCounts> | undefined;
     let previous: ReturnType<typeof sampleReports>['counters'];
@@ -88,6 +90,7 @@ export function LiveKitRoom({ callId }: { callId: string }) {
       room = null;
       counts = undefined;
       previous = undefined;
+      admissionRetrySince = undefined;
       lastCounters.clear();
       if (previousRoom) {
         previousRoom.removeAllListeners();
@@ -158,6 +161,7 @@ export function LiveKitRoom({ callId }: { callId: string }) {
       if (result.status === 'ended') stop('Invitation ended');
       else if (result.status === 'accepted') {
         lastAdmissionCheck = Date.now();
+        admissionRetrySince = undefined;
         setExpiry(result.expiresAt);
         return true;
       }
@@ -177,6 +181,7 @@ export function LiveKitRoom({ callId }: { callId: string }) {
       const attempt = ++generation;
       attempts++;
       let candidate: Room | undefined;
+      let unpublishedMic: LocalAudioTrack | undefined;
       try {
         const admissionStarted = performance.now();
         const [access, sdk] = await Promise.all([requestAudioRoom(callId), import('livekit-client'), teardown.current]);
@@ -242,16 +247,31 @@ export function LiveKitRoom({ callId }: { callId: string }) {
           schedule();
         });
         const signalingStarted = performance.now();
+        // The grant is verified. Capture in parallel with signaling, but only
+        // publish after the current room connects. Keep it silent until then.
+        let microphoneMs = 0;
+        const capture = sdk.createLocalAudioTrack({ channelCount: 1 }).then(track => {
+          if (!current()) {
+            track.stop();
+            return undefined;
+          }
+          track.mediaStreamTrack.enabled = false;
+          unpublishedMic = track;
+          microphoneMs = Math.round(performance.now() - signalingStarted);
+          return track;
+        }).catch(() => undefined);
         await joined.connect(access.endpoint, access.token, { maxRetries: 0 });
         const signalingMs = Math.round(performance.now() - signalingStarted);
-        const microphoneStarted = performance.now();
+        const track = await capture;
         if (!current()) return;
-        const publication = await joined.localParticipant.setMicrophoneEnabled(true, { channelCount: 1 });
-        if (!current()) { publication?.track?.stop(); return; }
-        microphone = publication?.audioTrack;
+        if (!track) throw new Error('Microphone unavailable');
+        const publication = await joined.localParticipant.publishTrack(track, { source: sdk.Track.Source.Microphone });
+        if (!current()) return;
+        microphone = publication.audioTrack;
         if (!microphone) throw new Error('Microphone unavailable');
+        unpublishedMic = undefined;
         if (!recovering) initialTimings = { ...access.timings, admissionMs, signalingMs,
-          microphoneMs: Math.round(performance.now() - microphoneStarted) };
+          microphoneMs };
         lastAdmissionCheck = Date.now();
         joinedOnce = true;
         enableAudio();
@@ -262,13 +282,14 @@ export function LiveKitRoom({ callId }: { callId: string }) {
         if (candidate && room === candidate) dropRoom();
         if (!recovering) stop('Room admission, signaling, or microphone unavailable');
       } finally {
+        unpublishedMic?.stop();
         connecting = false;
         if (live() && recovering && !room) schedule();
       }
     }
 
     const timer = setInterval(async () => {
-      if (!live() || !room || !admitted || measuring) return;
+      if (!live() || !room || (!admitted && admissionRetrySince === undefined) || measuring) return;
       if (initialMedia && !recovering && performance.now() - lastMetrics < 1000 &&
         Date.now() - lastAdmissionCheck < 5000) return;
       measuring = true;
@@ -276,9 +297,25 @@ export function LiveKitRoom({ callId }: { callId: string }) {
       const attempt = generation;
       const observedInterruption = interruption;
       try {
-        if (Date.now() - lastAdmissionCheck >= 5000 && !await verifyRoom(sampledRoom, attempt)) {
-          if (live() && room === sampledRoom && interruption === observedInterruption) { beginRecovery(); dropRoom(); schedule(); }
-          return;
+        if (admissionRetrySince !== undefined && Date.now() < nextAdmissionRetry) return;
+        if (Date.now() - lastAdmissionCheck >= 5000 || admissionRetrySince !== undefined) {
+          if (!await verifyRoom(sampledRoom, attempt)) {
+            if (!live() || room !== sampledRoom || interruption !== observedInterruption) return;
+            // Fail closed on media, while preserving the SFU terminal-event
+            // subscription during a short outage of the admission endpoint.
+            silence();
+            admissionRetrySince ??= Date.now();
+            nextAdmissionRetry = Date.now() + 750;
+            if (Date.now() - admissionRetrySince >= 5000) {
+              beginRecovery();
+              dropRoom();
+              schedule();
+            }
+            return;
+          }
+          if (!live() || room !== sampledRoom || interruption !== observedInterruption) return;
+          if (sampledRoom.state !== 'connected') return;
+          enableAudio();
         }
         const [sending, receiving] = await Promise.all([microphone?.getRTCStatsReport(), remote?.getRTCStatsReport()]);
         if (!live() || room !== sampledRoom || !admitted || interruption !== observedInterruption) return;

@@ -48,9 +48,22 @@ delete from netbridge.call_presence;
 set role authenticated;
 set request.jwt.claim.sub = '00000000-0000-0000-0000-000000000001';
 select public.netbridge_call_action('invite','00000000-0000-0000-0000-000000000002','00000000-0000-0000-0000-000000000012');
-select public.netbridge_record_audio_lab('00000000-0000-0000-0000-000000000021', 1234, 500);
-select public.netbridge_record_audio_lab('00000000-0000-0000-0000-000000000021', 1234, 500);
+create temporary table telemetry_ledger_before as
+  select null::bigint as entries where false;
 reset role;
+insert into telemetry_ledger_before select count(*) from netbridge.simulation_ledger;
+set role authenticated;
+select public.netbridge_record_audio_lab('00000000-0000-0000-0000-000000000021', 1234, 500);
+select public.netbridge_record_audio_lab('00000000-0000-0000-0000-000000000021', 1800000, 1000000000);
+reset role;
+do $$
+begin
+  if (select count(*) from netbridge.simulation_ledger) <> (select entries from telemetry_ledger_before)
+    or (select transport_bytes from netbridge.audio_lab_usage where session_id = '00000000-0000-0000-0000-000000000021') <> 500
+    then raise exception 'client telemetry mutated ledger or replaced prior observation'; end if;
+end
+$$;
+drop table telemetry_ledger_before;
 update netbridge.call_activations set expires_at = clock_timestamp() - interval '1 second' where cancelled_at is null;
 set role netbridge_simulation_worker;
 select netbridge.expire_call_activations();
