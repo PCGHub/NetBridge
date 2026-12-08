@@ -32,8 +32,10 @@ for attempt in $(seq 1 20); do
   if curl -fsS http://127.0.0.1:3401/ >/dev/null 2>&1; then break; fi
   sleep 1
 done
-node tests/browser/password-recovery.mjs
-node tests/browser/smoke.mjs
+if [[ ${NETBRIDGE_PERF_ONLY:-false} != true ]]; then
+  node tests/browser/password-recovery.mjs
+  node tests/browser/smoke.mjs
+fi
 
 if [[ ${NETBRIDGE_TEST_LIVEKIT:-false} == true ]]; then
   node tests/browser/livekit.mjs

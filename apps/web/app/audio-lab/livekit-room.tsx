@@ -20,7 +20,7 @@ export function LiveKitRoom({ callId }: { callId: string }) {
   const [mediaTimings, setMediaTimings] = useState<Record<string, number>>();
   const [byteDetail, setByteDetail] = useState<{ upload: number; download: number; rtpUpload: number | null; rtpDownload: number | null }>();
   const [usageStatus, setUsageStatus] = useState('');
-  const [recovery, setRecovery] = useState<{ count: number; ms: number } | null>(null);
+  const [recovery, setRecovery] = useState<{ count: number; ms: number; stages: Record<string, number> } | null>(null);
 
   useEffect(() => () => active.current?.stop('Disconnected', false), [callId]);
 
@@ -52,6 +52,13 @@ export function LiveKitRoom({ callId }: { callId: string }) {
     let recovering = false;
     let restoredAt: number | undefined;
     let recoveryCount = 0;
+    let recoveryStages: Record<string, number> = {};
+    let playbackStart: number | undefined;
+    function markRecovery(stage: string) {
+      if (recovering && restoredAt !== undefined && recoveryStages[stage] === undefined) {
+        recoveryStages[stage] = Math.round(performance.now() - restoredAt);
+      }
+    }
     let attempts = 0;
     let generation = 0;
     let interruption = 0;
@@ -136,6 +143,8 @@ export function LiveKitRoom({ callId }: { callId: string }) {
       clearTimeout(retry);
       beginRecovery();
       restoredAt = undefined;
+      recoveryStages = {};
+      playbackStart = undefined;
       dropRoom();
       setStatus('Waiting for connectivity');
     }
@@ -143,6 +152,7 @@ export function LiveKitRoom({ callId }: { callId: string }) {
     function online() {
       if (!live() || !recovering) return;
       restoredAt = performance.now();
+      recoveryStages.onlineAt = restoredAt;
       schedule();
     }
 
@@ -172,13 +182,17 @@ export function LiveKitRoom({ callId }: { callId: string }) {
       admitted = true;
       if (microphone) microphone.mediaStreamTrack.enabled = true;
       const element = playback.current?.querySelector('audio');
-      if (element) element.muted = false;
+      if (element) {
+        element.muted = false;
+        if (recovering) playbackStart ??= element.currentTime;
+      }
     }
 
     async function connect() {
       if (!live() || connecting || room || !navigator.onLine) return;
       connecting = true;
       const attempt = ++generation;
+      markRecovery('connectStarted');
       attempts++;
       let candidate: Room | undefined;
       let unpublishedMic: LocalAudioTrack | undefined;
@@ -193,6 +207,8 @@ export function LiveKitRoom({ callId }: { callId: string }) {
         }
         if (access.status !== 'accepted') throw new Error('Admission unavailable');
         if (recovering) restoredAt ??= performance.now();
+        markRecovery('admittedByServer');
+        if (recovering) Object.assign(recoveryStages, access.timings);
         setExpiry(access.expiresAt);
         currentTarget = recovering ? 10 : 12;
         setBitrate(currentTarget);
@@ -203,6 +219,7 @@ export function LiveKitRoom({ callId }: { callId: string }) {
         const joined = candidate;
         const current = () => live() && room === joined && generation === attempt;
         room = joined;
+        joined.on(sdk.RoomEvent.SignalConnected, () => { if (current()) markRecovery('signalConnected'); });
         joined.on(sdk.RoomEvent.TrackSubscribed, track => {
           if (!current() || track.kind !== sdk.Track.Kind.Audio || remote === track) return;
           remote?.detach();
@@ -210,6 +227,8 @@ export function LiveKitRoom({ callId }: { callId: string }) {
           const element = track.attach() as HTMLAudioElement;
           element.muted = !admitted;
           playback.current?.replaceChildren(element);
+          markRecovery('remoteSubscribed');
+          if (admitted && recovering) playbackStart = element.currentTime;
         });
         joined.on(sdk.RoomEvent.TrackUnsubscribed, track => {
           track.detach();
@@ -246,6 +265,7 @@ export function LiveKitRoom({ callId }: { callId: string }) {
           dropRoom();
           schedule();
         });
+        markRecovery('signalStarted');
         const signalingStarted = performance.now();
         // The grant is verified. Capture in parallel with signaling, but only
         // publish after the current room connects. Keep it silent until then.
@@ -257,16 +277,19 @@ export function LiveKitRoom({ callId }: { callId: string }) {
           }
           track.mediaStreamTrack.enabled = false;
           unpublishedMic = track;
+          markRecovery('microphoneCaptured');
           microphoneMs = Math.round(performance.now() - signalingStarted);
           return track;
         }).catch(() => undefined);
         await joined.connect(access.endpoint, access.token, { maxRetries: 0 });
         const signalingMs = Math.round(performance.now() - signalingStarted);
+        markRecovery('iceConnected');
         const track = await capture;
         if (!current()) return;
         if (!track) throw new Error('Microphone unavailable');
         const publication = await joined.localParticipant.publishTrack(track, { source: sdk.Track.Source.Microphone });
         if (!current()) return;
+        markRecovery('microphonePublished');
         microphone = publication.audioTrack;
         if (!microphone) throw new Error('Microphone unavailable');
         unpublishedMic = undefined;
@@ -320,13 +343,19 @@ export function LiveKitRoom({ callId }: { callId: string }) {
         const [sending, receiving] = await Promise.all([microphone?.getRTCStatsReport(), remote?.getRTCStatsReport()]);
         if (!live() || room !== sampledRoom || !admitted || interruption !== observedInterruption) return;
 
+        const audio = playback.current?.querySelector('audio');
+        if (audio && playbackStart !== undefined && audio.currentTime > playbackStart && !audio.paused && !audio.muted) {
+          markRecovery('playbackAdvanced');
+        }
         const current = audioRtpCounts(sending, receiving);
         if (!initialMedia && initialTimings && counts && bidirectionalAudioAdvanced(counts, current)) {
           initialMedia = true;
           setMediaTimings({ ...initialTimings, joinToRtpMs: Math.round(performance.now() - started) });
         }
         if (recovering && counts && restoredAt !== undefined && bidirectionalAudioAdvanced(counts, current)) {
-          setRecovery({ count: ++recoveryCount, ms: Math.round(performance.now() - restoredAt) });
+          setRecovery({ count: ++recoveryCount, ms: Math.round(performance.now() - restoredAt), stages: { ...recoveryStages } });
+          recoveryStages = {};
+          playbackStart = undefined;
           recovering = false;
           restoredAt = undefined;
           attempts = 0;
@@ -391,7 +420,7 @@ export function LiveKitRoom({ callId }: { callId: string }) {
     <p>Target bitrate {bitrate} kb/s · RTP payload {stats?.payloadKbps?.toFixed(1) ?? 'Unavailable'} kb/s</p>
     <p data-byte-detail={byteDetail && JSON.stringify(byteDetail)}>Room transport bytes {transportBytes ?? 'Unavailable'}</p>
     {mediaTimings && <p data-media-timings={JSON.stringify(mediaTimings)}>Two-way media connected in {mediaTimings.joinToRtpMs} ms</p>}
-    {recovery && <p>Audio recovery {recovery.count}: {recovery.ms} ms</p>}
+    {recovery && <p data-recovery-stages={JSON.stringify(recovery.stages)}>Audio recovery {recovery.count}: {recovery.ms} ms</p>}
     {usageStatus && <p role="status">{usageStatus}</p>}
     <p data-audio-receiver={receiverStats && JSON.stringify(receiverStats)}>Loss {stats?.lossPercent?.toFixed(1) ?? 'Unavailable'} · Jitter {stats?.jitterMs?.toFixed(1) ?? 'Unavailable'} ms · RTT {stats?.rttMs?.toFixed(1) ?? 'Unavailable'} ms</p>
   </section>;

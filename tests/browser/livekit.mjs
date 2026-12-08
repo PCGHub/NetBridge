@@ -146,12 +146,14 @@ try {
     if (!relayControl) return null;
     try { return JSON.parse(await readFile(process.env.NETBRIDGE_UDP_STATS,'utf8')); } catch { return null; }
   };
-  const profiles = [...Array(trials).fill('normal'), ...Array(trials).fill('weak')];
+  const recoveryTrials = process.env.NETBRIDGE_PERF_TRIALS === '20' ? 20 : trials;
+  const profiles = (recoveryTrials === 20 ? ['normal','weak','latency','loss'] : ['normal','weak'])
+    .flatMap(profile => Array(recoveryTrials).fill(profile));
   for (const [index, profile] of profiles.entries()) {
     const cycle = index + 1;
     const priorExpiry = Math.max(...expiries.values());
     await disconnect();
-    if (index === trials) {
+    if (index === recoveryTrials) {
       // Timers can wake just before the wall-clock second changes. Wait for
       // the actual JWT expiry condition, with a monotonic upper bound.
       const expiryDeadline = performance.now() + 65000;
@@ -161,9 +163,19 @@ try {
       assert.ok(priorExpiry < Math.floor(Date.now()/1000), 'Initial token must expire before throttled recovery');
     }
     const before = await relayStats();
-    if (relayControl && profile === 'weak') await writeFile(relayControl, JSON.stringify({dropEvery:10, delayMs:80, jitterMs:25}));
+    if (relayControl) await writeFile(relayControl, JSON.stringify({
+      dropEvery:profile === 'weak' || profile === 'loss' ? 10 : 0,
+      delayMs:profile === 'weak' || profile === 'latency' ? 80 : 0,
+      jitterMs:profile === 'weak' || profile === 'latency' ? 25 : 0,
+    }));
+    const restored = recoveryTrials === 20 ? await Promise.all(pages.map(page => page.evaluate(() => performance.now()))) : [];
     await Promise.all(pages.map(page => page.context().setOffline(false)));
-    if (profile === 'weak') await Promise.all(network.map(session => session.send('Network.emulateNetworkConditions', {
+    if (recoveryTrials === 20) await Promise.all(network.map(session => session.send('Network.emulateNetworkConditions', {
+      offline:false, latency:profile === 'weak' || profile === 'latency' ? 150 : 0,
+      downloadThroughput:profile === 'weak' ? 12000 : -1, uploadThroughput:profile === 'weak' ? 8000 : -1,
+      connectionType:profile === 'weak' ? 'cellular4g' : 'wifi',
+    })));
+    if (profile === 'weak' && recoveryTrials !== 20) await Promise.all(network.map(session => session.send('Network.emulateNetworkConditions', {
       offline:false, latency:150, downloadThroughput:12000, uploadThroughput:8000, connectionType:'cellular4g',
     })));
     const timings = await Promise.all(pages.map(async (page, index) => {
@@ -172,7 +184,10 @@ try {
       assert.equal(new URL(page.url()).searchParams.get('call'), calls[index]);
       assert.equal(await roomAudio(page).count(), 1);
       await page.getByText(/RTP payload [0-9]+[.][0-9] kb/).waitFor({timeout:15000});
-      return [await metric.textContent(), await page.getByText(/RTP payload/).textContent(), await page.getByText(/^Loss /).textContent(), await receiver(page)];
+      const stages = JSON.parse(await metric.getAttribute('data-recovery-stages'));
+      if (restored[index] !== undefined) stages.detectionUpperBound = Math.round(stages.onlineAt - restored[index]);
+      delete stages.onlineAt;
+      return [await metric.textContent(), await page.getByText(/RTP payload/).textContent(), await page.getByText(/^Loss /).textContent(), await receiver(page), stages];
     }));
     const after = await relayStats();
     console.log('Measured browser RTP recovery', JSON.stringify({profile, timings, relay:before && after &&
