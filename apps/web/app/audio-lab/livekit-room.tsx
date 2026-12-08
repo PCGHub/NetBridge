@@ -267,8 +267,8 @@ export function LiveKitRoom({ callId }: { callId: string }) {
         });
         markRecovery('signalStarted');
         const signalingStarted = performance.now();
-        // The grant is verified. Capture in parallel with signaling, but only
-        // publish after the current room connects. Keep it silent until then.
+        // Use the verified grant to negotiate the silent publication while
+        // the SDK establishes transport. Audio remains gated on both results.
         let microphoneMs = 0;
         const capture = sdk.createLocalAudioTrack({ channelCount: 1 }).then(track => {
           if (!current()) {
@@ -281,15 +281,19 @@ export function LiveKitRoom({ callId }: { callId: string }) {
           microphoneMs = Math.round(performance.now() - signalingStarted);
           return track;
         }).catch(() => undefined);
-        await joined.connect(access.endpoint, access.token, { maxRetries: 0 });
-        const signalingMs = Math.round(performance.now() - signalingStarted);
-        markRecovery('iceConnected');
-        const track = await capture;
+        const publicationReady = capture.then(async track => {
+          if (!current() || !track) return undefined;
+          const publication = await joined.localParticipant.publishTrack(track, { source: sdk.Track.Source.Microphone });
+          if (current()) markRecovery('microphonePublished');
+          return publication;
+        });
+        const transportReady = joined.connect(access.endpoint, access.token, { maxRetries: 0 }).then(() => {
+          if (current()) markRecovery('iceConnected');
+          return Math.round(performance.now() - signalingStarted);
+        });
+        const [signalingMs, publication] = await Promise.all([transportReady, publicationReady]);
         if (!current()) return;
-        if (!track) throw new Error('Microphone unavailable');
-        const publication = await joined.localParticipant.publishTrack(track, { source: sdk.Track.Source.Microphone });
-        if (!current()) return;
-        markRecovery('microphonePublished');
+        if (!publication) throw new Error('Microphone unavailable');
         microphone = publication.audioTrack;
         if (!microphone) throw new Error('Microphone unavailable');
         unpublishedMic = undefined;

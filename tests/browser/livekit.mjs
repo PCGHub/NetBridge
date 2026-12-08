@@ -133,6 +133,10 @@ try {
   async function disconnect() {
     await Promise.all(pages.map(page => page.context().setOffline(true)));
     await Promise.all(pages.map(page => page.getByText('Waiting for connectivity').waitFor()));
+    for (const page of pages) {
+      assert.ok(await roomAudio(page).evaluateAll(elements => elements.every(audio => audio.muted)),
+        'Retained playback must stay muted during the interruption');
+    }
   }
 
   await recipient.reload();

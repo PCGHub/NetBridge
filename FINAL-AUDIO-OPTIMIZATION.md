@@ -31,3 +31,42 @@ the measured RTP endpoint can be missing. Detection is bounded above by the
 browser marker taken just before the harness issues its restore command. The
 SDK's room-connected boundary includes transport setup and is not an
 isolated low-level ICE timestamp. Percentiles use nearest rank.
+
+## Baseline bottleneck
+
+Instrumentation-only revision `a2057ff` completed 20 cycles per profile,
+40 endpoint samples each, with zero failed recoveries. The first harness run
+stopped on a smoke-test ECONNRESET, so the extended run was repeated
+independently of smoke setup. Recovery metrics were collected before the
+transport change.
+
+| Profile | Recovery median / p95 / max (ms) | Detection upper bound median (ms) | Admission complete (ms from restore) | Signal setup (ms) | Signal to room-ready (ms) | Capture / publish (ms) | Remote subscription / playback advancement (ms from restore) |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Normal | 2352.5 / 2985 / 3270 | 3 | 568 | 94 | 1213 | 55 / 48 | 1980 / 2096 |
+| Weak | 3938.5 / 4367 / 4852 | 2 | 752 | 630 | 1264 | 52 / 410 | 3333 / 3488 |
+| Latency | 2616.5 / 2793 / 2854 | 2 | 433 | 376 | 1210 | 42 / 45 | 2105 / 2242 |
+| Loss | 2184 / 2411 / 2435 | 2 | 402 | 78 | 1210 | 45 / 46 | 1766 / 1938 |
+
+Stage columns contain medians. Microphone capture overlaps signaling.
+Publication duration starts at room-ready and includes any wait for capture.
+Playback advancement is the median among traces where it was observed
+by the RTP endpoint. The main measured cost was transport setup after
+signaling. Under the combined weak profile, signaling, publication and
+subscription contributed additional delay. Faster microphone acquisition
+alone could not eliminate that work.
+
+## Optimization decision
+
+A first candidate tried to retain the already authorized, muted room over a
+short browser interruption, then revalidate it before restoring audio.
+None of the first 20 normal cycles selected the retained path. The SDK
+reports the browser offline transition as reconnecting, which means the
+experiment could not rely on an unchanged transport. That candidate was
+discarded rather than extending the lifetime of an uncertain session.
+
+The production candidate negotiates the silent microphone publication in
+parallel with transport setup using the SDK public API and a fresh server
+grant. It still waits for both operations, checks the current room
+generation, then unmutes. It preserves the original retries and tear-down,
+AAL and room authorization, expiry, terminal events, and replay rules.
+Mono Opus, DTX, adaptive bitrate and packet-loss controls remain in place.
