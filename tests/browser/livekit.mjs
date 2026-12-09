@@ -38,7 +38,7 @@ try {
   await caller.goto(base + '/calls');
   await caller.getByLabel('Recipient call address').fill(recipientId);
   const invitedAt = performance.now();
-  await caller.getByRole('button',{name:'Send simulated invitation'}).click();
+  await caller.getByRole('button',{name:'Send invitation'}).click();
   await caller.getByText('Outgoing · ringing · Recipient reachability unverified · Simulated allocation reserved').waitFor();
   const reservationMs = Math.round(performance.now() - invitedAt);
   const record = JSON.parse(await sql('select row_to_json(a) from netbridge.call_activations a'));
@@ -330,6 +330,21 @@ try {
   await recipient.context().setOffline(false);
   await recipient.getByText('Invitation ended',{exact:true}).waitFor({timeout:15000});
   assert.equal(await roomAudio(recipient).count(), 0);
+  // Exercise ordinary calling through the real resume RPC with all funding disabled.
+  const adminScope = `set role authenticated; set request.jwt.claim.sub='${recipientId}';
+    set request.jwt.claims='{"aal":"aal2"}';`;
+  await sql("update netbridge.simulation_wallet set communication_paused=true,enabled=false,api_enabled=false,vtpass_enabled=false;");
+  const revision = await sql(adminScope + "select public.netbridge_manage_ordinary_calls('status')->>'revision';");
+  assert.match(revision, /^[0-9]+$/);
+  assert.equal(await sql(adminScope + `select public.netbridge_manage_ordinary_calls('resume','${revision}')->>'outcome';`), 'OK');
+  const ordinary = await acceptFixture(false);
+  await caller.unrouteAll();
+  await Promise.all(pages.map(page => page.goto(base + '/audio-lab?call=' + ordinary)));
+  await joinBoth();
+  assert.equal(await sql(`select order_id is null from netbridge.call_activations where id='${ordinary}'`), 't');
+  assert.equal(await sql('select not enabled and not api_enabled and not vtpass_enabled from netbridge.simulation_wallet'), 't');
+  assert.equal(await sql(adminScope + "select public.netbridge_manage_ordinary_calls('suspend')->>'outcome';"), 'OK');
+  await Promise.all(pages.map(page => page.getByText('Invitation ended',{exact:true}).waitFor()));
   await livekit.service.deleteRoom(sibling);
   console.log('Local LiveKit verified restricted admission, two-way audio, positive transport bytes, provider cancellation, expiry, shutdown and replay denial.');
 } finally {

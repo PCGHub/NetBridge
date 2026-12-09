@@ -5,7 +5,7 @@ import { logout } from './account/actions';
 import './style.css';
 export const metadata: Metadata = {title:'PCGH NetBridge | Connectivity Laboratory',description:'Independent sponsored-data simulation and connectivity diagnostics'};
 const workspace = [['/','⌂','Home'],['/dashboard','▤','Dashboard'],['/calls','☎','Calls'],['/dashboard#connectivity','◉','Connectivity diagnostics'],['/#sponsorship','◇','Sponsored data'],['/audio-lab','♫','Audio laboratory'],['/physical-tests','✓','Physical tests']];
-const administration = [['/admin','▣','Admin overview'],['/admin/financial','◇','Financial controls'],['/admin/providers','▤','Provider diagnostics'],['/admin/allocation','◇','Allocation laboratory'],['/admin/commercial','▤','Commercial laboratory'],['/admin/mfa','⚙','Administrator MFA']];
+const administration = [['/admin','▣','Admin overview'],['/admin/communication','☎','Communication Operations'],['/admin/financial','◇','Financial controls'],['/admin/providers','▤','Provider diagnostics'],['/admin/allocation','◇','Allocation laboratory'],['/admin/commercial','▤','Commercial laboratory'],['/admin/mfa','⚙','Administrator MFA']];
 function Navigation({admin,signedIn,label}:{admin:boolean;signedIn:boolean;label:string}) {
  return <nav aria-label={label}>
  <div className="nav-heading">User workspace</div>

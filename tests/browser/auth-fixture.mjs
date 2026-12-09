@@ -37,6 +37,8 @@ let sandboxConsentActive = false;
 const callId='00000000-0000-4000-a000-000000000028';
 let invitation=null;
 let walletEnabled=true;
+let callsPaused=false;
+let communicationRevision=0;
 let labBytes=0;
 const numberId='00000000-0000-4000-a000-000000000010';
 const deviceId='00000000-0000-4000-a000-000000000011';
@@ -112,6 +114,7 @@ http.createServer(async (request, response) => {
   else if(path==='/user' && bearer==='Bearer '+token) data=user;
   else if(path==='/token' && body.email===admin.email && body.password==='fixture-password') {
     walletEnabled=true;
+    callsPaused=false;
     data=sessionFor(admin,adminToken);
   }
   else if(path==='/factors' && isAdmin && body.factor_type==='totp') {
@@ -162,9 +165,22 @@ http.createServer(async (request, response) => {
     labBytes+=body.transport_bytes;
     data=body.duration_ms>0;
   }
+  else if(path==='/rest/v1/rpc/netbridge_manage_ordinary_calls' && bearer==='Bearer '+adminStepUpToken) {
+    let outcome='OK';
+    if (body.operation==='suspend') {
+      callsPaused=true;
+      communicationRevision++;
+    }
+    if (body.operation==='resume') {
+      if (body.expected_revision!==String(communicationRevision)) outcome='STALE';
+      else if (walletEnabled) outcome='FINANCIAL_LOCKDOWN_REQUIRED';
+      else { callsPaused=false; communicationRevision++; }
+    }
+    data={outcome,paused:callsPaused,revision:String(communicationRevision),cleanupReady:true,financialLockdown:!walletEnabled};
+  }
   else if(path==='/rest/v1/rpc/netbridge_communication_operations' && bearer==='Bearer '+adminStepUpToken) {
-    if (body.shutdown) walletEnabled=false;
-    data={communicationsPaused:!walletEnabled,walletEnabled,reservationEnabled:walletEnabled,ringing:0,unknownAllocations:2,
+    if (body.shutdown) { walletEnabled=false; callsPaused=true; communicationRevision++; }
+    data={communicationsPaused:callsPaused,walletEnabled,reservationEnabled:walletEnabled,ringing:0,unknownAllocations:2,
       labSessions:labBytes?1:0,labTransportBytes:labBytes,labDurationMs:1000,simulatedCapturedKobo:12345};
   }
   else if(path==='/rest/v1/rpc/netbridge_request_simulation' && request.headers.authorization==='Bearer '+token) {

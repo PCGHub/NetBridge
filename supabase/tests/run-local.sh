@@ -68,8 +68,9 @@ sql < supabase/tests/communication.sql
 sql < supabase/tests/vtpass.sql
 
 sql -c 'create role call_cleanup_fixture login; grant netbridge_call_cleanup to call_cleanup_fixture with inherit true, set false;'
-sql -v cleanup_login=call_cleanup_fixture < supabase/checks/managed-call-security.sql
+sql -v cleanup_login=call_cleanup_fixture < supabase/checks/ordinary-call-control-security.sql
 sql < supabase/tests/managed-call-security.sql
+sql < supabase/tests/ordinary-call-operations.sql
 
 sql < supabase/tests/phase6.sql
 sql < supabase/tests/phase8d.sql
@@ -115,3 +116,23 @@ wait "$requery_second"
 test "$(sql -Atc "select state || ':' || call_requery_attempts from netbridge.simulation_orders")" = delivered:1
 test "$(sql -Atc "select count(*) from netbridge.simulation_ledger where event='capture' and amount_kobo=10000")" = 1
 echo 'Concurrent invitations and original-reference reconciliation preserved one reserve and capture.'
+
+# Hold emergency shutdown open while a resume starts using an earlier revision.
+ops_admin="00000000-0000-0000-0000-000000000003"
+sql -c "update auth.users set raw_app_meta_data='{\"role\":\"admin\"}', email_confirmed_at=now() where id='$ops_admin';
+update netbridge.simulation_wallet set vtpass_enabled=false,enabled=false,api_enabled=false,communication_paused=true;
+update netbridge.call_cleanup_lease set last_healthy_at=clock_timestamp();"
+admin_scope="set role authenticated; set request.jwt.claim.sub='$ops_admin'; set request.jwt.claims='{\"aal\":\"aal2\"}';"
+revision=$(sql -qAtc "$admin_scope select public.netbridge_manage_ordinary_calls('status')->>'revision';")
+docker exec "$db" psql -XqAt -U postgres -v ON_ERROR_STOP=1 -c "begin; $admin_scope select public.netbridge_communication_operations(true); select pg_sleep(3); commit;" >"$output" &
+shutdown_pid=$!
+# Confirm the shutdown statement acquired the wallet lock before starting resume.
+for attempt in $(seq 1 30); do
+  if [[ "$(sql -Atc "select exists(select from pg_stat_activity where wait_event='PgSleep' and query like '%netbridge_communication_operations(true)%')")" == t ]]; then break; fi
+  sleep 0.1
+done
+test "$attempt" -lt 30
+test "$(sql -qAtc "$admin_scope select public.netbridge_manage_ordinary_calls('resume','$revision')->>'outcome';")" = STALE
+wait "$shutdown_pid"
+test "$(sql -Atc 'select communication_paused and not enabled and not api_enabled and not vtpass_enabled from netbridge.simulation_wallet')" = t
+echo 'Concurrent emergency shutdown invalidated a stale resume without changing financial switches.'

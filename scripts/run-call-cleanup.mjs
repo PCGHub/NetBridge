@@ -22,6 +22,8 @@ async function query(statement) {
 const worker = randomUUID();
 const lease = async (release = false) =>
   await query(`select netbridge.claim_call_cleanup_lease('${worker}', ${release});`) === 't';
+const reportHealth = async healthy =>
+  await query(`select netbridge.report_call_cleanup_health('${worker}', ${healthy});`) === 't';
 const stopping = new AbortController();
 for (const signal of ['SIGINT', 'SIGTERM']) process.on(signal, () => stopping.abort());
 let failures = 0;
@@ -39,7 +41,7 @@ do {
         const result = await query(`select netbridge.terminal_call_rooms('${worker}', '{${ids.join(',')}}'::uuid[]);`);
         return result ? result.split('\n') : [];
       });
-      if (pending) throw new Error('Rooms pending');
+      if (pending || stopping.signal.aborted || (!once && !await reportHealth(true))) throw new Error('Cleanup not ready');
       if (failures || Date.now() - lastHealthy >= 30000) {
         console.info(JSON.stringify({ event: 'call_cleanup_health', status: 'ok' }));
         lastHealthy = Date.now();
@@ -47,6 +49,7 @@ do {
     }
     failures = 0;
   } catch {
+    if (acquired) await reportHealth(false).catch(() => {});
     if (!stopping.signal.aborted) {
       failures++;
       console.error(JSON.stringify({ event: 'call_cleanup_health', status: 'degraded', failures }));
@@ -54,6 +57,7 @@ do {
     }
   } finally {
     if (acquired) {
+      if (stopping.signal.aborted) await reportHealth(false).catch(() => {});
       try { await lease(true); } catch { /* The lease expires after an unclean shutdown. */ }
     }
   }

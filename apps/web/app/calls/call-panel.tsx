@@ -129,9 +129,9 @@ export function CallPanel({ initial }: { initial: CallState }) {
       if (request.current?.recipient !== recipient) request.current = { recipient, key: crypto.randomUUID() };
       void change('invite', recipient, request.current.key);
     }}>
-      <h2>NetBridge simulated call client</h2>
+      <h2>NetBridge calls</h2>
       <label>Recipient call address <input name="recipient" required maxLength={36} /></label>
-      <button disabled={busy || sync !== 'synced'}>Send simulated invitation</button>
+      <button disabled={busy || sync !== 'synced'}>Send invitation</button>
     </form>
     {message && <p role="status">{message}</p>}
     <h2>Recent invitations</h2>
@@ -141,7 +141,7 @@ export function CallPanel({ initial }: { initial: CallState }) {
       {call.allocation_state && ' · Simulated allocation ' + call.allocation_state}
       <section className="card" aria-label="Activation progress">
         <h3>Connectivity activation progress</h3>
-        <p className="small">{sync !== 'synced' ? 'Last known information only — waiting for server synchronization.' : 'Latest server report · simulation only'}</p>
+        <p className="small">{sync !== 'synced' ? 'Last known information only — waiting for server synchronization.' : 'Latest server report'}</p>
         <ol>
           <li>Invitation: {call.state}</li>
           <li>Data need: unknown from hosted carrier evidence. Offline status is not proof of zero balance.</li>
@@ -167,7 +167,7 @@ export function CallPanel({ initial }: { initial: CallState }) {
       </section>
       {call.state === 'ringing' && !call.outgoing && <button disabled={busy || sync !== 'synced'} onClick={() => void change('accept', call.id)}>Accept</button>}
       {sync === 'synced' && call.state === 'accepted' && <Link href={'/audio-lab?call=' + call.id}>Open audio lab</Link>}
-      {['ringing', 'accepted'].includes(call.state) && <button disabled={busy || sync !== 'synced'} onClick={() => void change('cancel', call.id)}>Cancel</button>}
+      {['ringing', 'accepted'].includes(call.state) && <button disabled={busy || sync !== 'synced'} onClick={() => void change('cancel', call.id)}>{call.state === 'ringing' && !call.outgoing ? 'Decline' : 'Cancel'}</button>}
     </li>)}</ul>
   </>;
 }

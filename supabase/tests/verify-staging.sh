@@ -3,6 +3,7 @@ set -euo pipefail
 cd "$(dirname "$0")/../.."
 
 sha256sum -c supabase/review/managed-call-rooms.sha256
+sha256sum -c supabase/review/ordinary-call-operations.sha256
 
 fixture=$(mktemp)
 stage=

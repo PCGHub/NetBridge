@@ -8,6 +8,9 @@ try {
     const context=await browser.newContext({viewport, isMobile: viewport.width < 500, hasTouch: viewport.width < 500});
     const page=await context.newPage();
     const errors=[];
+    const communication = (operation, revision, origin=base) => page.request.post(base+'/api/v1/admin/communication', {
+      headers:{origin,'x-netbridge-operation':operation,...(revision ? {'if-match':revision} : {})},
+    });
     page.on('pageerror',e=>errors.push(e.message));
     await page.goto(base);
     await page.getByText('NetBridge reachable',{exact:true}).waitFor({timeout:10000});
@@ -20,7 +23,8 @@ try {
     await page.getByText('NetBridge reachable',{exact:true}).waitFor({timeout:5000});
     const anon=await page.request.get(base+'/api/v1/account');
     assert.equal(anon.status(),401);
-    for (const route of ['/admin', '/admin/financial', '/admin/commercial']) {
+    assert.equal((await communication('suspend')).status(),401);
+    for (const route of ['/admin', '/admin/financial', '/admin/commercial', '/admin/communication']) {
       await page.goto(base+route);
       assert.equal(new URL(page.url()).pathname,'/account');
     }
@@ -77,7 +81,7 @@ try {
     await page.goto(base+'/calls');
     await page.getByText('Missing reachability alone never proves', {exact:false}).waitFor();
     await page.getByLabel('Recipient call address').fill('00000000-0000-4000-a000-000000000002');
-    await page.getByRole('button',{name:'Send simulated invitation'}).click();
+    await page.getByRole('button',{name:'Send invitation'}).click();
     await page.getByText('Outgoing · ringing', {exact:false}).waitFor();
     await page.reload();
     await page.getByRole('button',{name:'Cancel',exact:true}).click();
@@ -102,7 +106,8 @@ try {
     } else {
       console.log('Loopback media check skipped because ICE is unavailable in this browser runtime.');
     }
-    for (const route of ['/admin', '/admin/financial', '/admin/commercial']) {
+    assert.equal((await communication('suspend')).status(),403);
+    for (const route of ['/admin', '/admin/financial', '/admin/commercial', '/admin/communication']) {
       await page.goto(base+route);
       assert.equal(new URL(page.url()).pathname,'/dashboard');
     }
@@ -124,7 +129,8 @@ try {
     await page.getByLabel('Password',{exact:true}).fill('fixture-password');
     await page.getByRole('button',{name:'Sign in',exact:true}).click();
     await page.getByRole('heading',{name:'Account dashboard'}).waitFor();
-    for (const route of ['/admin/commercial', '/admin', '/admin/financial']) {
+    assert.equal((await communication('suspend')).status(),403);
+    for (const route of ['/admin/commercial', '/admin', '/admin/communication', '/admin/financial']) {
       await page.goto(base+route);
       assert.equal(new URL(page.url()).pathname,'/admin/mfa');
     }
@@ -203,6 +209,24 @@ try {
     assert.equal(await controls.getByText('Disabled',{exact:true}).count(),3);
     await page.reload();
     assert.equal(await controls.getByText('Disabled',{exact:true}).count(),3);
+    await page.goto(base+'/admin/communication');
+    await page.getByRole('heading',{name:'Communication Operations'}).waitFor();
+    await page.getByText('Suspended',{exact:true}).waitFor();
+    assert.equal((await communication('suspend',null,'https://untrusted.example')).status(),403);
+    assert.equal((await communication('invalid')).status(),400);
+    const revision=await page.locator('input[name=revision]').inputValue();
+    if (process.env.NETBRIDGE_TEST_LIVEKIT === 'true') {
+      await page.getByRole('button',{name:'Resume ordinary calls'}).click();
+      await page.getByText('Enabled',{exact:true}).waitFor();
+      await page.getByText('Disabled',{exact:true}).waitFor();
+      assert.equal((await communication('resume',revision)).status(),409);
+    } else {
+      assert.equal((await communication('resume',revision)).status(),503);
+      assert.equal(await page.getByRole('button',{name:'Resume ordinary calls'}).isDisabled(),true);
+    }
+    assert.equal((await communication('suspend')).status(),200);
+    await page.reload();
+    await page.getByText('Suspended',{exact:true}).waitFor();
     assert.deepEqual(errors,[]);
     await context.close();
     console.log(viewport.width, 'browser, offline recovery and mock auth checks passed');

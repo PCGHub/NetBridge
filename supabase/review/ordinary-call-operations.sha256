@@ -1,0 +1,2 @@
+94a558d9c3459642a95238870ff426e55d1e6f501de97771e246700465e2e269  supabase/local-migrations/20261209210000_ordinary_call_operations.sql
+ee715e823b2489a964a5e9f3f12c5a5b8a2bf145ba9748bf24e9c5aaa1c65044  supabase/checks/ordinary-call-control-security.sql

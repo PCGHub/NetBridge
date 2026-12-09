@@ -3,7 +3,7 @@ import { redirect } from 'next/navigation';
 import { authClient } from './auth';
 
 export function adminDestination(value: unknown) {
-  return value === '/admin/financial' ? value : '/admin';
+  return value === '/admin/financial' || value === '/admin/communication' ? value : '/admin';
 }
 
 export async function requireAdminIdentity(writable = false) {
