@@ -1,0 +1,3 @@
+# Activation feasibility
+
+A phone with zero internet quota may still have cellular registration, but cannot originate an ordinary IP API request through an unavailable data bearer. Server-triggered gifting for an already-registered offline recipient is the first experiment to test, provided a data API and an online caller are available. Bundle delivery, device reconnection and incoming call notification are not guaranteed. Outbound zero-data initiation needs existing preallocation, Wi-Fi or a carrier-authorized toll-free SMS/USSD/bootstrap channel. Native platforms cannot promise arbitrary cellular data control; web apps cannot silently send SMS/USSD. No operator agreements, devices, SIMs or zero-data acceptance tests have been completed.

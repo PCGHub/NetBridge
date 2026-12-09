@@ -1,0 +1,17 @@
+import test from 'node:test';import assert from 'node:assert/strict';import {planActivation,assessDelivery} from './activation.mjs';
+const p=(id,reachable)=>({id,reachable,verified:true,consent:true,eligible:true});
+const policy={enabled:true,sandboxProvider:true,costKobo:1000,remainingKobo:2000};
+const run=(caller,recipient,over={})=>planActivation({caller,recipient,policy:{...policy,...over}});
+test('online caller offline recipient',()=>assert.equal(run(p('a',true),p('b',false)).status,'allocation-required'));
+test('both online',()=>assert.equal(run(p('a',true),p('b',true)).status,'ready-for-admission'));
+test('both offline no channel',()=>assert.equal(run(p('a',false),p('b',false)).reason,'NO_BOOTSTRAP_CHANNEL'));
+test('offline caller with approved USSD must replan',()=>assert.equal(run(p('a',false),p('b',true),{approvedUssd:true}).actions.at(-1).type,'reauthenticate-and-replan'));
+test('WiFi bootstrap',()=>assert.equal(run({...p('a',false),wifiAvailable:true},p('b',false)).actions[0].channel,'wifi'));
+test('consent required',()=>assert.equal(run(p('a',true),{...p('b',false),consent:false}).reason,'NOT_AUTHORIZED'));
+test('budget limit',()=>assert.equal(run(p('a',true),p('b',false),{remainingKobo:0}).reason,'BUDGET_UNAVAILABLE'));
+test('shutdown',()=>assert.equal(run(p('a',true),p('b',false),{enabled:false}).reason,'SHUTDOWN'));
+const delivery={providerStatus:'delivered',deviceReachable:true,authenticated:true,now:100,inviteExpiresAt:200};
+test('unknown purchase reconciles',()=>assert.equal(assessDelivery({...delivery,providerStatus:'unknown'}),'reconcile'));
+test('delivery not proof of internet',()=>assert.equal(assessDelivery({...delivery,deviceReachable:false}),'await-connectivity'));
+test('expired invitation',()=>assert.equal(assessDelivery({...delivery,now:200}),'expired'));
+test('fresh admission requires authentication',()=>assert.equal(assessDelivery({...delivery,authenticated:false}),'await-authentication'));

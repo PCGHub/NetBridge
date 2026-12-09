@@ -1,0 +1,6 @@
+# NetBridge Phase 7 prototype
+Standalone policy laboratory, not a working voice call. Run `node --test engine.test.mjs`.
+
+Integrate with LiveKit in an isolated lab. Use audio-only rooms, short-lived server-issued tokens, microphone consent, Opus mono, DTX and FEC where supported. Apply bitrate via supported SDK configuration or RTCRtpSender parameters; verify negotiated codec and actual bitrate rather than assuming the requested value is honored. Collect interval deltas from WebRTC inbound/outbound RTP and candidate-pair statistics, avoiding double counting; handle missing metrics and counter resets. Do not treat RTP payload bytes as carrier billing bytes. Keep diagnostics local or consented. Reconnect with bounded exponential backoff and jitter, preserve session identity, stop on hangup. No real sponsorship or changes to VoiceBridge.
+
+Acceptance: two physical phones, clean and impaired links (150/350/1000 ms RTT, 2/7/20% loss, jitter), network switching and disconnect/recovery; record actual negotiated bitrate, intelligibility, latency, carrier data usage and call success. Test 10-minute calls per profile. Compare with baseline; no claim of clear speech or savings before measurement. LiveKit credentials, browser/device tests, SDK integration and hosted deployment remain outstanding.
