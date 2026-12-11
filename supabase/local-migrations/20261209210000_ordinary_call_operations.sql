@@ -29,9 +29,11 @@ end
 $$;
 revoke all on function netbridge.report_call_cleanup_health(uuid,boolean) from public, anon, authenticated, service_role;
 grant execute on function netbridge.report_call_cleanup_health(uuid,boolean) to netbridge_call_cleanup;
+grant netbridge_call_lease_owner to current_user with inherit false, set true;
 grant create on schema netbridge to netbridge_call_lease_owner;
 alter function netbridge.report_call_cleanup_health(uuid,boolean) owner to netbridge_call_lease_owner;
 revoke create on schema netbridge from netbridge_call_lease_owner;
+revoke netbridge_call_lease_owner from current_user granted by current_user;
 
 create function public.netbridge_manage_ordinary_calls(operation text, expected_revision text default null)
 returns jsonb language plpgsql security definer set search_path = pg_catalog, pg_temp as $$

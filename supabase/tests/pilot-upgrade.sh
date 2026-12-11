@@ -18,13 +18,14 @@ else
 fi
 for migration in "${candidates[@]}"; do
   sql < "$migration"
+  if [[ $migration == *_call_room_provisioning.sql ]]; then
+    sql -c "create role call_cleanup_fixture login; grant netbridge_call_cleanup to call_cleanup_fixture with inherit true, set false;"
+    sql -v cleanup_login=call_cleanup_fixture < supabase/checks/managed-call-security.sql
+  fi
 done
 test "$(sql -Atc "$private_tables")" = "$expected_tables"
-sql -c "create role call_cleanup_fixture login; grant netbridge_call_cleanup to call_cleanup_fixture with inherit true, set false;"
-sql -v cleanup_login=call_cleanup_fixture < supabase/checks/ordinary-call-control-security.sql
-if [[ ${1:-} != --ordinary-only ]]; then
-  sql < supabase/tests/managed-call-security.sql
-fi
+sql -v cleanup_login=call_cleanup_fixture -v ordinary_operations=true < supabase/checks/managed-call-security.sql
+sql < supabase/tests/managed-call-security.sql
 sql < supabase/tests/ordinary-call-operations.sql
 docker exec "$db" createdb -U postgres pilot_before
 docker exec "$db" pg_restore -U postgres --exit-on-error -d pilot_before /tmp/pre-pilot.dump

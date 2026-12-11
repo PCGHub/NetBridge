@@ -38,14 +38,12 @@ still in Financial controls. The standalone Audio Laboratory is unchanged.
 
 ## Hosted readiness
 
-The latest operator evidence describes 11 applied migrations. The repository
-maps the nine foundation/advisor/provider versions and the two communication
-versions in `supabase/hosted`. An unauthenticated read-only call to the
-Supabase migration-history endpoint for `gtszgdefljhplzeikewa` returned HTTP
-401. A Supabase management login or a scoped read-only database connection
-is required to independently reconcile actual history, catalog compatibility,
-function ACLs, RLS and worker readiness. No hosted migration or state change
-was executed.
+Authorized read-only verification confirmed the 11 applied migrations, 25
+RLS-enabled NetBridge tables, paused calling and disabled financial switches.
+The corrected recovery procedure reproduced all 16 baseline routine ACLs in
+the isolated rehearsal. The
+[ordinary-calling review evidence](supabase/review/ORDINARY-CALL-READINESS.md)
+records the migration rehearsal, ACL comparison and remaining rollout gates.
 
 The minimum candidate order after that verification and approval is:
 
@@ -58,17 +56,15 @@ Phase 5B isolated sandbox acceptance and Phase 6 automatic simulation
 allocation are separate candidates. The minimum ordinary-call path requires
 neither. Keep them out of any ordinary-calling rollout and leave all hosted
 financial and activation settings untouched until explicit authorization.
-Do not add local-only files to the linked staging directory or replay any
-version. The original reviewed managed-call hashes remain intact. The new
-candidate and catalog check are listed in
-`supabase/review/ordinary-call-operations.sha256`.
+Keep the candidates out of linked staging until rollout is authorized. The
+review evidence records both the original and corrected migration hashes.
 
 Before authorized rollout, confirm the independent project, freeze rollout
 traffic, verify a readable backup and a tested recovery procedure, and record
 the current pause and financial states. After separate approval, validate
-the candidate hashes, run the existing managed-call catalog checks and the
-new `ordinary-call-control-security.sql` check with the dedicated cleanup
-login. Verify the worker's restricted role, heartbeat and SFU identity. Test
+the candidate hashes. Run `managed-call-security.sql` after provisioning and
+`ordinary-call-control-security.sql` after ordinary-call operations, with the
+dedicated cleanup login. Verify the worker's restricted role, heartbeat and SFU identity. Test
 terminal-room removal and repeat the no-spend checks. Restore only in the
 authorized recovery environment if rollout fails. The disposable rehearsal
 checks both the minimum path and the full candidate chain with restoration of

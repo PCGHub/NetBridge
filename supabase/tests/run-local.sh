@@ -68,7 +68,7 @@ sql < supabase/tests/communication.sql
 sql < supabase/tests/vtpass.sql
 
 sql -c 'create role call_cleanup_fixture login; grant netbridge_call_cleanup to call_cleanup_fixture with inherit true, set false;'
-sql -v cleanup_login=call_cleanup_fixture < supabase/checks/ordinary-call-control-security.sql
+sql -v cleanup_login=call_cleanup_fixture -v ordinary_operations=true < supabase/checks/managed-call-security.sql
 sql < supabase/tests/managed-call-security.sql
 sql < supabase/tests/ordinary-call-operations.sql
 

@@ -1,8 +1,8 @@
 begin;
-insert into auth.users(id,email,raw_app_meta_data) values
-  ('51000000-0000-4000-a000-000000000001','ops-admin@example.test','{"role":"admin"}'),
-  ('51000000-0000-4000-a000-000000000002','ops-caller@example.test','{}'),
-  ('51000000-0000-4000-a000-000000000003','ops-recipient@example.test','{}');
+insert into auth.users(id,email,raw_app_meta_data,email_confirmed_at) values
+  ('51000000-0000-4000-a000-000000000001','ops-admin@example.test','{"role":"admin"}',now()),
+  ('51000000-0000-4000-a000-000000000002','ops-caller@example.test','{}',now()),
+  ('51000000-0000-4000-a000-000000000003','ops-recipient@example.test','{}',now());
 update netbridge.simulation_wallet set communication_paused=true, enabled=false, api_enabled=false, vtpass_enabled=false where singleton;
 update netbridge.call_cleanup_lease set last_healthy_at=null where singleton;
 create temp table operations_baseline as select count(*) as orders from netbridge.simulation_orders;

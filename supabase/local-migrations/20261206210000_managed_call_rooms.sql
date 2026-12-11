@@ -27,7 +27,9 @@ revoke all on function netbridge.terminate_calls_on_pause() from public, anon, a
 create trigger terminate_calls_on_pause after update of communication_paused on netbridge.simulation_wallet
   for each row when (new.communication_paused and not old.communication_paused)
   execute function netbridge.terminate_calls_on_pause();
+grant netbridge_call_pause_owner to current_user with inherit false, set true;
 grant create on schema netbridge to netbridge_call_pause_owner;
 alter function netbridge.terminate_calls_on_pause() owner to netbridge_call_pause_owner;
 revoke create on schema netbridge from netbridge_call_pause_owner;
+revoke netbridge_call_pause_owner from current_user granted by current_user;
 commit;

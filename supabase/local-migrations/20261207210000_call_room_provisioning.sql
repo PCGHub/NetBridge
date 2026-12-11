@@ -5,22 +5,28 @@ create role netbridge_call_lease_owner nologin noinherit nosuperuser nocreatedb 
 grant usage on schema netbridge to netbridge_call_claim_owner, netbridge_call_lease_owner;
 
 alter table netbridge.call_activations add column media_room_claimed_at timestamptz;
-grant usage on schema auth, public to netbridge_call_claim_owner;
-grant execute on function auth.uid(), public.netbridge_call_state() to netbridge_call_claim_owner;
+-- The deployment role can call the Supabase Auth helper but cannot delegate it.
+-- Expose only the request actor to the restricted claim owner.
+create function netbridge.call_claim_actor()
+returns uuid language sql stable security definer set search_path = pg_catalog, pg_temp
+as $$ select auth.uid() $$;
+revoke all on function netbridge.call_claim_actor() from public, anon, authenticated, service_role;
+grant usage on schema public to netbridge_call_claim_owner;
+grant execute on function netbridge.call_claim_actor(), public.netbridge_call_state() to netbridge_call_claim_owner;
 grant select (id, caller_id, recipient_id, accepted_at, cancelled_at, expired_at, expires_at, media_room_claimed_at),
   update (media_room_claimed_at) on netbridge.call_activations to netbridge_call_claim_owner;
 grant insert (actor_id, action, target_id) on netbridge.audit_logs to netbridge_call_claim_owner;
 create policy call_claim_read on netbridge.call_activations for select to netbridge_call_claim_owner
-  using (auth.uid() in (caller_id, recipient_id));
+  using (netbridge.call_claim_actor() in (caller_id, recipient_id));
 create policy call_claim_write on netbridge.call_activations for update to netbridge_call_claim_owner
-  using (auth.uid() in (caller_id, recipient_id)) with check (auth.uid() in (caller_id, recipient_id));
+  using (netbridge.call_claim_actor() in (caller_id, recipient_id)) with check (netbridge.call_claim_actor() in (caller_id, recipient_id));
 create policy call_claim_audit on netbridge.audit_logs for insert to netbridge_call_claim_owner
-  with check (actor_id = auth.uid() and action = 'communication:media_room_claimed');
+  with check (actor_id = netbridge.call_claim_actor() and action = 'communication:media_room_claimed');
 
 create function public.netbridge_claim_media_room(call_id uuid)
 returns text language plpgsql security definer set search_path = pg_catalog, pg_temp as $$
 declare
-  actor uuid := auth.uid();
+  actor uuid := netbridge.call_claim_actor();
   claimed_at timestamptz;
   state jsonb;
 begin
@@ -49,9 +55,11 @@ end
 $$;
 revoke all on function public.netbridge_claim_media_room(uuid) from public, anon, authenticated, service_role;
 grant execute on function public.netbridge_claim_media_room(uuid) to authenticated;
+grant netbridge_call_claim_owner to current_user with inherit false, set true;
 grant create on schema public to netbridge_call_claim_owner;
 alter function public.netbridge_claim_media_room(uuid) owner to netbridge_call_claim_owner;
 revoke create on schema public from netbridge_call_claim_owner;
+revoke netbridge_call_claim_owner from current_user granted by current_user;
 
 create table netbridge.call_cleanup_lease (
   singleton boolean primary key default true check (singleton),
@@ -100,8 +108,10 @@ revoke all on function netbridge.claim_call_cleanup_lease(uuid,boolean), netbrid
   from public, anon, authenticated, service_role;
 grant execute on function netbridge.claim_call_cleanup_lease(uuid,boolean), netbridge.terminal_call_rooms(uuid,uuid[])
   to netbridge_call_cleanup;
+grant netbridge_call_lease_owner to current_user with inherit false, set true;
 grant create on schema netbridge to netbridge_call_lease_owner;
 alter function netbridge.claim_call_cleanup_lease(uuid,boolean) owner to netbridge_call_lease_owner;
 alter function netbridge.terminal_call_rooms(uuid,uuid[]) owner to netbridge_call_lease_owner;
 revoke create on schema netbridge from netbridge_call_lease_owner;
+revoke netbridge_call_lease_owner from current_user granted by current_user;
 commit;
