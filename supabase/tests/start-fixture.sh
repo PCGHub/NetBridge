@@ -20,6 +20,10 @@ sql <<'SQL'
 create role anon;
 create role authenticated;
 create role service_role;
+-- Supabase installs pgcrypto outside public and limits access to its schema.
+create schema extensions;
+create extension pgcrypto with schema extensions;
+grant usage on schema extensions to anon, authenticated, service_role;
 create schema auth;
 create table auth.users (id uuid primary key, email text, email_confirmed_at timestamptz default now(), phone text, phone_confirmed_at timestamptz, raw_app_meta_data jsonb);
 create function auth.uid() returns uuid language sql stable
