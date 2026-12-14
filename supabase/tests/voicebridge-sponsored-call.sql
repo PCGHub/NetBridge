@@ -1,0 +1,74 @@
+-- Disposable end-to-end fixture. A verified VoiceBridge subject is represented
+-- by a fixture UUID. VoiceBridge's hosted call lifecycle is outside this test.
+begin;
+truncate netbridge.simulation_ledger, netbridge.simulation_orders, netbridge.call_activations,
+  netbridge.vtpass_sandbox_attempts, netbridge.vtpass_acceptance_window;
+delete from netbridge.call_presence;
+delete from netbridge.simulated_data_observations;
+delete from netbridge.simulated_data_quotes;
+update netbridge.simulation_wallet set enabled=true, api_enabled=true, communication_paused=false,
+  budget_kobo=10000, daily_cap_kobo=10000, monthly_cap_kobo=10000, cooldown_seconds=0;
+update netbridge.eligibility set enabled=true, daily_limit_kobo=10000, monthly_limit_kobo=10000;
+update netbridge.simulation_recipients set revoked_at=null, consent_until=clock_timestamp()+interval '5 minutes';
+
+do $$
+declare
+  caller constant uuid := '00000000-0000-0000-0000-000000000001';
+  recipient constant uuid := '00000000-0000-0000-0000-000000000002';
+  subject constant uuid := '79000000-0000-4000-8001-000000000002';
+  issuer constant text := 'https://voicebridge.example/auth/v1';
+  fixture_request uuid := gen_random_uuid();
+  activation uuid;
+  allocation uuid;
+  outcome text;
+  expiry bigint := floor(extract(epoch from clock_timestamp())) + 20;
+  signing_key bytea := decode(repeat('ab', 32), 'hex');
+  signature text;
+begin
+  insert into netbridge.voicebridge_simulation_identities (issuer, subject, netbridge_user_id)
+    values (issuer, subject, recipient);
+  if has_table_privilege('netbridge_simulation_worker','netbridge.simulation_orders','UPDATE')
+    or has_function_privilege('netbridge_simulation_worker','netbridge.allocate_simulated_call_data(uuid)','EXECUTE')
+    then raise exception 'Worker can bypass the queue'; end if;
+
+  insert into netbridge.simulated_data_observations values (recipient,'MTN','data_unavailable',0,clock_timestamp());
+  insert into netbridge.simulated_data_quotes(product_id,carrier,coverage,amount_kobo,expires_at)
+    values ('sim-mtn-100','MTN','unrestricted',10000,clock_timestamp()+interval '5 minutes');
+
+  perform set_config('request.jwt.claim.sub',caller::text,true);
+  if public.netbridge_call_action('invite',recipient,fixture_request) <> 'OK'
+    or public.netbridge_call_action('invite',recipient,fixture_request) <> 'OK'
+    then raise exception 'Invitation or safe retry failed'; end if;
+  select id, order_id into strict activation, allocation from netbridge.call_activations a
+    where a.request_key = fixture_request;
+  if allocation is null then raise exception 'Eligible invitation did not reserve'; end if;
+  set local role netbridge_simulation_worker;
+  outcome := (netbridge.process_simulation()).state;
+  reset role;
+  if outcome is distinct from 'delivered' then
+    raise exception 'Simulator did not deliver'; end if;
+
+  insert into netbridge.voicebridge_simulation_read_keys values (issuer, signing_key);
+  signature := encode(extensions.hmac(convert_to(concat_ws(chr(10), 'netbridge-simulation-read-v1',
+    issuer, subject::text, allocation::text, expiry::text), 'UTF8'), signing_key, 'sha256'), 'hex');
+  set local role anon;
+  if (select state from public.netbridge_verify_voicebridge_simulation_read(issuer,subject,allocation,expiry,signature))
+    is distinct from 'delivered' then raise exception 'Linked identity cannot read delivery'; end if;
+  if exists (select from public.netbridge_verify_voicebridge_simulation_read(issuer,caller,allocation,expiry,signature))
+    then raise exception 'Another identity could replay signed delivery'; end if;
+  reset role;
+
+  perform set_config('request.jwt.claim.sub',recipient::text,true);
+  if public.netbridge_call_action('accept',activation) <> 'DENIED' then
+    raise exception 'Simulated delivery incorrectly implied reachability'; end if;
+  if public.netbridge_call_action('presence') <> 'OK'
+    or public.netbridge_call_action('accept',activation) <> 'OK' then
+    raise exception 'Reachable recipient could not accept'; end if;
+
+  if (select count(*) from netbridge.simulation_orders) <> 1
+    or (select count(*) from netbridge.simulation_ledger where order_id=allocation and event='reserve') <> 1
+    or (select count(*) from netbridge.simulation_ledger where order_id=allocation and event='capture') <> 1
+    or exists (select from netbridge.vtpass_sandbox_attempts)
+    then raise exception 'Unexpected order, ledger entries or VTpass activity'; end if;
+end $$;
+rollback;
