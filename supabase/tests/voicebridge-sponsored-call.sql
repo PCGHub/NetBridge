@@ -19,6 +19,8 @@ declare
   subject constant uuid := '79000000-0000-4000-8001-000000000002';
   issuer constant text := 'https://voicebridge.example/auth/v1';
   fixture_request uuid := gen_random_uuid();
+  cancelled_request uuid := gen_random_uuid();
+  cancelled_order uuid;
   activation uuid;
   allocation uuid;
   outcome text;
@@ -40,6 +42,20 @@ begin
     or has_function_privilege('service_role','public.netbridge_apply_voicebridge_simulated_call(text,uuid,uuid,uuid,text)','EXECUTE')
     or has_function_privilege('netbridge_simulation_worker','public.netbridge_apply_voicebridge_simulated_call(text,uuid,uuid,uuid,text)','EXECUTE')
     then raise exception 'Unscoped access to bridge'; end if;
+  set local role netbridge_voicebridge_simulation_bridge;
+  if public.netbridge_apply_voicebridge_simulated_call(issuer,caller_subject,subject,cancelled_request,'invite') <> 'OK'
+    or public.netbridge_apply_voicebridge_simulated_call(issuer,subject,caller_subject,cancelled_request,'cancel') <> 'DENIED'
+    or public.netbridge_apply_voicebridge_simulated_call(issuer,caller_subject,subject,cancelled_request,'cancel') <> 'OK'
+    or public.netbridge_apply_voicebridge_simulated_call(issuer,caller_subject,subject,cancelled_request,'cancel') <> 'OK'
+    then raise exception 'Cancellation was unauthorized or not idempotent'; end if;
+  reset role;
+  select order_id into strict cancelled_order from netbridge.call_activations
+    where request_key = cancelled_request and cancelled_at is not null;
+  if (select state from netbridge.simulation_orders where id=cancelled_order) is distinct from 'failed'
+    or (select count(*) from netbridge.simulation_ledger where order_id=cancelled_order and event='release') <> 1
+    or exists (select from netbridge.simulation_ledger where order_id=cancelled_order and event='capture')
+    then raise exception 'Cancelled reservation did not release exactly once'; end if;
+
   set local role netbridge_voicebridge_simulation_bridge;
   if public.netbridge_apply_voicebridge_simulated_call(issuer,caller_subject,subject,fixture_request,'invite') <> 'OK'
     or public.netbridge_apply_voicebridge_simulated_call(issuer,caller_subject,subject,fixture_request,'invite') <> 'OK'
@@ -74,7 +90,7 @@ begin
     or public.netbridge_call_action('accept',activation) <> 'OK' then
     raise exception 'Reachable recipient could not accept'; end if;
 
-  if (select count(*) from netbridge.simulation_orders) <> 1
+  if (select count(*) from netbridge.simulation_orders) <> 2
     or (select count(*) from netbridge.simulation_ledger where order_id=allocation and event='reserve') <> 1
     or (select count(*) from netbridge.simulation_ledger where order_id=allocation and event='capture') <> 1
     or exists (select from netbridge.vtpass_sandbox_attempts)
