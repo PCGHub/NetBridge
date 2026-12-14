@@ -15,6 +15,7 @@ do $$
 declare
   caller constant uuid := '00000000-0000-0000-0000-000000000001';
   recipient constant uuid := '00000000-0000-0000-0000-000000000002';
+  caller_subject constant uuid := '79000000-0000-4000-8001-000000000001';
   subject constant uuid := '79000000-0000-4000-8001-000000000002';
   issuer constant text := 'https://voicebridge.example/auth/v1';
   fixture_request uuid := gen_random_uuid();
@@ -26,7 +27,7 @@ declare
   signature text;
 begin
   insert into netbridge.voicebridge_simulation_identities (issuer, subject, netbridge_user_id)
-    values (issuer, subject, recipient);
+    values (issuer, subject, recipient), (issuer, caller_subject, caller);
   if has_table_privilege('netbridge_simulation_worker','netbridge.simulation_orders','UPDATE')
     or has_function_privilege('netbridge_simulation_worker','netbridge.allocate_simulated_call_data(uuid)','EXECUTE')
     then raise exception 'Worker can bypass the queue'; end if;
@@ -35,10 +36,18 @@ begin
   insert into netbridge.simulated_data_quotes(product_id,carrier,coverage,amount_kobo,expires_at)
     values ('sim-mtn-100','MTN','unrestricted',10000,clock_timestamp()+interval '5 minutes');
 
-  perform set_config('request.jwt.claim.sub',caller::text,true);
-  if public.netbridge_call_action('invite',recipient,fixture_request) <> 'OK'
-    or public.netbridge_call_action('invite',recipient,fixture_request) <> 'OK'
-    then raise exception 'Invitation or safe retry failed'; end if;
+  if has_function_privilege('authenticated','public.netbridge_apply_voicebridge_simulated_call(text,uuid,uuid,uuid,text)','EXECUTE')
+    or has_function_privilege('service_role','public.netbridge_apply_voicebridge_simulated_call(text,uuid,uuid,uuid,text)','EXECUTE')
+    or has_function_privilege('netbridge_simulation_worker','public.netbridge_apply_voicebridge_simulated_call(text,uuid,uuid,uuid,text)','EXECUTE')
+    then raise exception 'Unscoped access to bridge'; end if;
+  set local role netbridge_voicebridge_simulation_bridge;
+  if public.netbridge_apply_voicebridge_simulated_call(issuer,caller_subject,subject,fixture_request,'invite') <> 'OK'
+    or public.netbridge_apply_voicebridge_simulated_call(issuer,caller_subject,subject,fixture_request,'invite') <> 'OK'
+    or public.netbridge_apply_voicebridge_simulated_call(issuer,caller_subject,caller,fixture_request,'invite') <> 'DENIED'
+    or public.netbridge_apply_voicebridge_simulated_call(issuer,caller_subject,subject,fixture_request,'accept') <> 'DENIED'
+    or nullif(current_setting('request.jwt.claim.sub', true), '') is not null
+    then raise exception 'Invitation, safe retry or role isolation failed'; end if;
+  reset role;
   select id, order_id into strict activation, allocation from netbridge.call_activations a
     where a.request_key = fixture_request;
   if allocation is null then raise exception 'Eligible invitation did not reserve'; end if;
