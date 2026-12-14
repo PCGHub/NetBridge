@@ -20,6 +20,9 @@ declare
   issuer constant text := 'https://voicebridge.example/auth/v1';
   fixture_request uuid := gen_random_uuid();
   cancelled_request uuid := gen_random_uuid();
+  early_close uuid := gen_random_uuid();
+  uncertain_request uuid := gen_random_uuid();
+  uncertain_order uuid;
   cancelled_order uuid;
   activation uuid;
   allocation uuid;
@@ -43,6 +46,10 @@ begin
     or has_function_privilege('netbridge_simulation_worker','public.netbridge_apply_voicebridge_simulated_call(text,uuid,uuid,uuid,text)','EXECUTE')
     then raise exception 'Unscoped access to bridge'; end if;
   set local role netbridge_voicebridge_simulation_bridge;
+  if public.netbridge_apply_voicebridge_simulated_call(issuer,caller_subject,subject,early_close,'cancel') <> 'OK'
+    or public.netbridge_apply_voicebridge_simulated_call(issuer,caller_subject,subject,early_close,'invite') <> 'CLOSED'
+    or public.netbridge_apply_voicebridge_simulated_call(issuer,subject,caller_subject,early_close,'invite') <> 'DENIED'
+    then raise exception 'Terminal marker did not fence late invitation'; end if;
   if public.netbridge_apply_voicebridge_simulated_call(issuer,caller_subject,subject,cancelled_request,'invite') <> 'OK'
     or public.netbridge_apply_voicebridge_simulated_call(issuer,subject,caller_subject,cancelled_request,'cancel') <> 'DENIED'
     or public.netbridge_apply_voicebridge_simulated_call(issuer,caller_subject,subject,cancelled_request,'cancel') <> 'OK'
@@ -55,6 +62,25 @@ begin
     or (select count(*) from netbridge.simulation_ledger where order_id=cancelled_order and event='release') <> 1
     or exists (select from netbridge.simulation_ledger where order_id=cancelled_order and event='capture')
     then raise exception 'Cancelled reservation did not release exactly once'; end if;
+
+  update netbridge.simulated_data_quotes set delivery_scenario='uncertain';
+  set local role netbridge_voicebridge_simulation_bridge;
+  if public.netbridge_apply_voicebridge_simulated_call(issuer,caller_subject,subject,uncertain_request,'invite') <> 'OK'
+    then raise exception 'Uncertain fixture invitation failed'; end if;
+  reset role;
+  select order_id into strict uncertain_order from netbridge.call_activations where request_key = uncertain_request;
+  if (netbridge.process_simulation()).state <> 'unknown' then raise exception 'Expected unknown delivery'; end if;
+  update netbridge.voicebridge_simulation_identities set revoked_at=clock_timestamp() where netbridge_user_id=recipient;
+  set local role netbridge_voicebridge_simulation_bridge;
+  if public.netbridge_apply_voicebridge_simulated_call(issuer,caller_subject,subject,uncertain_request,'cancel') <> 'OK'
+    then raise exception 'Revoked identity prevented cleanup'; end if;
+  reset role;
+  if (select state from netbridge.simulation_orders where id=uncertain_order) is distinct from 'failed'
+    or (select count(*) from netbridge.simulation_ledger where order_id=uncertain_order and event='release') <> 1
+    or exists (select from netbridge.simulation_ledger where order_id=uncertain_order and event='capture')
+    then raise exception 'Unknown simulation survived close'; end if;
+  update netbridge.voicebridge_simulation_identities set revoked_at=null where netbridge_user_id=recipient;
+  update netbridge.simulated_data_quotes set delivery_scenario='success';
 
   set local role netbridge_voicebridge_simulation_bridge;
   if public.netbridge_apply_voicebridge_simulated_call(issuer,caller_subject,subject,fixture_request,'invite') <> 'OK'
@@ -90,7 +116,7 @@ begin
     or public.netbridge_call_action('accept',activation) <> 'OK' then
     raise exception 'Reachable recipient could not accept'; end if;
 
-  if (select count(*) from netbridge.simulation_orders) <> 2
+  if (select count(*) from netbridge.simulation_orders) <> 3
     or (select count(*) from netbridge.simulation_ledger where order_id=allocation and event='reserve') <> 1
     or (select count(*) from netbridge.simulation_ledger where order_id=allocation and event='capture') <> 1
     or exists (select from netbridge.vtpass_sandbox_attempts)
