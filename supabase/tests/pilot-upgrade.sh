@@ -14,7 +14,8 @@ if [[ ${1:-} == --ordinary-only ]]; then
   expected_tables=26
 else
   candidates=(supabase/migrations/*_vtpass_isolated_recipient.sql supabase/local-migrations/*.sql)
-  expected_tables=29
+  # Includes simulation identity, read keys and sponsorship ordering tables.
+  expected_tables=32
 fi
 for migration in "${candidates[@]}"; do
   sql < "$migration"
